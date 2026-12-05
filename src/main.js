@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CHAPTERS = 7;
 // The work (2) and Garage builds (5) get more road and more scroll, so the projects are spread out.
-const WEIGHT = [1, 1, 2.6, 1, 1, 2.6, 1];
+const WEIGHT = [1, 1, 3.4, 1, 1, 3.4, 1];
 const CUM = WEIGHT.reduce((a, w) => (a.push(a[a.length - 1] + w), a), [0]);
 const NAMES = ['Lights out', 'Driver profile', 'The work', 'Telemetry', 'The season', 'Garage builds', 'Pit radio'];
 const TEAL = new THREE.Color('#00d7c4');
@@ -206,7 +206,7 @@ function billboardArt(num, title, sub, tags, accent, desc = '') {
 }
 const boardMats = [];
 function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
-  const { height = 8.5, scale = 1.6, faceAhead = false, desc = '' } = opts;
+  const { height = 8.5, scale = 1.6, faceAhead = false, desc = '', legs = .36 } = opts;
   const { p, t, side } = frameAt(u);
   const W = 10 * scale, H = 5 * scale;
   const g = new THREE.Group();
@@ -243,7 +243,7 @@ function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
   // back plate and legs
   const legM = new THREE.MeshStandardMaterial({ color: '#15181b', roughness: .45, metalness: .85 });
   const back = new THREE.Mesh(new THREE.BoxGeometry(W + .3, H + .3, .25), legM); back.position.set(0, height, -.18); g.add(back);
-  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.32, height - H / 2, .32), legM); leg.position.set(s * W * .36, (height - H / 2) / 2, -.18); g.add(leg); }
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.32, height - H / 2, .32), legM); leg.position.set(s * W * legs, (height - H / 2) / 2, -.18); g.add(leg); }
   // pool of light on the ground
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, W * .9), new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(accent), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(0, .05, 2.2); g.add(pool);
@@ -277,9 +277,14 @@ const GATE_F = (k, n) => 0.1 + k * (0.78 / (n - 1));          // where in its ch
 const gates = [];
 // One LED billboard per project, all on the right of the road, each with the project's details on it.
 const PROJ_BLUE = '#2bb8ff';
+// Spread evenly along the road (not by scroll), so the gap between any two is the same.
+const boardU = { 2: [], 5: [] };
 function projectBoard(ch, k, n, num, title, sub, tags, desc) {
-  const u = lapAt((ch + GATE_F(k, n)) / CHAPTERS);
-  board(u, 13.5, num, title, sub, tags, PROJ_BLUE, { desc, scale: 1.7, height: 8.8 });
+  const a = lapAt(ch / CHAPTERS), b = lapAt((ch + 1) / CHAPTERS);
+  const u = a + (b - a) * (.1 + k * (.8 / (n - 1)));
+  boardU[ch][k] = u;
+  // over the middle of the road, high enough to drive under, legs outside the kerbs
+  board(u, 0, num, title, sub, tags, PROJ_BLUE, { desc, scale: 1.7, height: 9.4, legs: .48 });
 }
 [
   ['01', 'AI Lead Generation Platform', 'The work · AI agents', 'Laravel · Claude API · MySQL · WhatsApp', 'Finds leads, qualifies them with AI, and opens the conversation on email and WhatsApp.'],
@@ -501,6 +506,8 @@ function lapAt(p) {
   return (CUM[i] + WEIGHT[i] * eased) / CUM[CHAPTERS] * 0.94 + 0.01;
 }
 // Chapter p (0..1, equal per chapter) ⇄ page scroll (0..1, longer for the project chapters).
+// the scroll position (as chapter progress) that puts the car at lap distance u
+function progAtU(u) { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (lapAt(m) < u) lo = m; else hi = m; } return lo; }
 function scrollToProg(sf) {
   const x = sf * CUM[CHAPTERS]; let i = 0;
   while (i < CHAPTERS - 1 && x > CUM[i + 1]) i++;
@@ -539,17 +546,17 @@ for (const ch of [2, 5]) {
   const sec = document.querySelector(`#c${ch}`);
   projSets[ch] = { items: [...sec.querySelectorAll('.proj > li')], tabs: [], num: sec.querySelector('.proj-num') };
   const n = projSets[ch].items.length;
-  const jump = (dk) => { const k = Math.max(0, Math.min(n - 1, projShown[ch] + dk)); goTo((ch + GATE_F(k, n) - .09) / CHAPTERS); };
+  const jump = (dk) => { const k = Math.max(0, Math.min(n - 1, projShown[ch] + dk)); goTo(progAtU(boardU[ch][k] - .028)); };
   sec.querySelector('.proj-prev').addEventListener('click', () => jump(-1));
   sec.querySelector('.proj-next').addEventListener('click', () => jump(1));
 }
 const projShown = { 2: -1, 5: -1 };
+let carU = 0;
 function projects(p) {
   for (const ch of [2, 5]) {
-    const set = projSets[ch], n = set.items.length, step = .78 / (n - 1);
-    // the project shown is the gate the car is driving towards; it changes just after the car goes through
-    const f = p * CHAPTERS - ch;
-    const k = Math.max(0, Math.min(n - 1, Math.floor((f - .1) / step - .2) + 1));
+    const set = projSets[ch], n = set.items.length, us = boardU[ch];
+    // the project shown is the billboard the car is driving towards; it changes once the car is under it
+    let k = 0; while (k < n - 1 && carU > us[k] + .002) k++;
     if (k === projShown[ch]) continue;
     projShown[ch] = k;
     set.items.forEach((el, j) => el.classList.toggle('on', j === k));
@@ -805,6 +812,7 @@ function frame() {
   dust.rotation.y = Math.sin(now * 0.00005) * 0.02;
   lens.uniforms.uSpeed.value = Math.min(smoothKmh / 300, 1) * .9;
   lens.uniforms.uTime.value = now / 1000;
+  carU = lapAt(prog);
   hud(prog, smoothKmh);
   engineTick(smoothKmh, dt);
   composer.render(dt);
