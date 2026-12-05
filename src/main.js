@@ -256,9 +256,57 @@ const lightsOn = [];
   scene.add(g);
 }
 // 02 The work: three timing boards. 03 Telemetry: sector arches in sector colours. 04 The season: position boards.
-board(chapterAt(2) - 0.014, 13, '01', 'AI Lead Generation Platform', 'Project 01 · AI agents', 'Laravel · Claude API · WhatsApp', '#00d7c4');
-board(chapterAt(2) + 0.004, -13, '02', 'Larry', 'Project 02 · AI consultant', 'Next.js · Claude · Voice', '#ff3b5c');
-board(chapterAt(2) + 0.022, 13, '03', 'Postify', 'Project 03 · Live at DIZRUPT', 'Self-hosted social scheduler', '#ffb81c');
+// 02 The work and 05 Garage builds: every project is a see-through hologram standing across the track. The car drives
+// straight through each one, and while a project is in view its details show on the page.
+const GATE_F = (k, n) => 0.1 + k * (0.78 / (n - 1));          // where in its chapter each gate stands (0..1)
+const gates = [];
+function projectGate(ch, k, n, num, title, sub, tags, accent) {
+  const u = lapAt((ch + GATE_F(k, n)) / CHAPTERS);
+  const { p, t } = frameAt(u);
+  const W = 15, H = 7.5;
+  const g = new THREE.Group();
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uHit: { value: 0 }, uLive: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform sampler2D map; uniform float uTime, uHit, uLive; uniform vec3 uAccent; varying vec2 vUv; varying vec3 vW;
+      void main(){
+        vec3 art = texture2D(map, vUv).rgb;
+        art = max(art - vec3(.16), 0.) * 1.35;     // keep the lettering, drop the tinted backdrop: a hologram, not a wall
+        // glowing edges, fading inward
+        vec2 e = min(vUv, 1. - vUv) * vec2(15., 7.5);
+        float edge = smoothstep(.35, 0., min(e.x, e.y));
+        // holographic scan lines drifting upward, a light sweep, a shimmer
+        float scan = .75 + .25 * sin((vUv.y * 140. - uTime * 6.));
+        float sweep = smoothstep(.08, 0., abs(fract(vUv.y - uTime * .25) - .5) - .42);
+        vec3 c = art * (.55 + .45 * uLive) * scan + uAccent * (edge * 1.6 + sweep * .12);
+        // the car breaking through: a bright ripple from the middle
+        float d = distance(vUv * vec2(2., 1.), vec2(1., .25));
+        c += uAccent * uHit * (smoothstep(.12, 0., abs(d - (1. - uHit) * 1.4)) * 2. + .35);
+        // never fill the screen when the camera itself goes through
+        float near = smoothstep(4., 15., distance(cameraPosition, vW));
+        float a = clamp(.1 + .45 * uLive + edge * (.5 + .5 * uLive) + uHit * .5, 0., 1.) * near;
+        gl_FragColor = vec4(c * a, a); }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending,
+  });
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  panel.position.y = H / 2 + .05; g.add(panel);
+  const neon = new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.5), toneMapped: false });
+  for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.16, H + .3, .16), neon); post.position.set(sx * (W / 2 + .1), H / 2, 0); g.add(post); }
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, 7), new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(accent), transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = .05; g.add(pool);
+  g.position.copy(p);
+  g.lookAt(p.clone().sub(t));                 // faces the car coming towards it
+  scene.add(g);
+  gates.push({ ch, k, u, mat });
+}
+[
+  ['01', 'AI Lead Generation Platform', 'The work · AI agents', 'Laravel · Claude API · WhatsApp', '#00d7c4'],
+  ['02', 'Larry', 'The work · AI consultant', 'Next.js · Claude · Voice', '#ff3b5c'],
+  ['03', 'Postify', 'The work · live at DIZRUPT', 'Self-hosted social scheduler', '#ffb81c'],
+  ['04', 'Google Review AI Bot', 'The work · hospitality', 'Python · Claude API · Telegram', '#19c75a'],
+  ['05', 'Payment Reconciliation', 'The work · finance ops', 'Python · MySQL · Rules engine', '#4da3ff'],
+  ['06', 'Rufus', 'The work · AI assistant', 'TypeScript · Voice · Tool use', '#a24dff'],
+].forEach((d, k, all) => projectGate(2, k, all.length, ...d));
 const arches = [];
 ['#a24dff', '#19c75a', '#f4d300'].forEach((c, k) => {
   const { p, t } = frameAt(chapterAt(3) - 0.014 + k * 0.012);
@@ -270,9 +318,14 @@ board(chapterAt(4) - 0.012, -12, 'P1', 'DIZRUPT', 'P1 · AI & Automation', '2026
 board(chapterAt(4) + 0.002, 12, 'P2', 'Atlas SkillTech', 'P2 · Robotics instructor', '2025 · Arduino · C++', '#c3c9cf', { scale: 1.3, height: 7.5 });
 board(chapterAt(4) + 0.016, -12, 'P3', 'Farz AI · VIDVATTA', 'P3–P4 · Cloud · SEO', '2024 · AWS · Azure · Analytics', '#c3c9cf', { scale: 1.3, height: 7.5 });
 // 05 Garage builds: the camera sits ahead of the car looking back, so these face forward and line the road behind it.
-board(chapterAt(5) - 0.016, -14, 'G1', 'OverdriveGP', 'Garage · macOS racing game', 'Swift · SceneKit · Metal', '#ff2a2a', { faceAhead: true, height: 6.5 });
-board(chapterAt(5) - 0.03, 14, 'G2', 'Lectern', 'Garage · study + screen time', 'Swift · Java algorithms', '#00d7c4', { faceAhead: true, height: 6.5 });
-board(chapterAt(5) - 0.044, -14, 'G3', 'Islet', 'Garage · Dynamic Island for Mac', 'Swift · Core Animation', '#a24dff', { faceAhead: true, height: 6.5 });
+[
+  ['G1', 'OverdriveGP', 'Garage · macOS racing game', 'Swift · SceneKit · Metal', '#ff2a2a'],
+  ['G2', 'Lectern', 'Garage · study + screen time', 'Swift · Java algorithms', '#00d7c4'],
+  ['G3', 'Islet', 'Garage · Dynamic Island for Mac', 'Swift · Core Animation', '#a24dff'],
+  ['G4', 'Deepslate', 'Garage · AI coding agent', 'Swift · LLM APIs · open source', '#ffb81c'],
+  ['G5', 'Doomly', 'Garage · study feed', 'TypeScript · Supabase · LLMs', '#ff3b5c'],
+  ['G6', 'Hexmind', 'Garage · 3D brain games', 'React · Three.js · Netlify', '#19c75a'],
+].forEach((d, k, all) => projectGate(5, k, all.length, ...d));
 // The finish: a chequered line and the pit wall's lamp.
 {
   const { p, t, side } = frameAt(chapterAt(6) + 0.01);
@@ -440,8 +493,9 @@ new ResizeObserver(() => { maxS = 0; }).observe(trackEl);   // re-measured only 
 addEventListener('scroll', () => { target = Math.min(1, Math.max(0, scrollY / maxScroll())); }, { passive: true });
 // Jump to a chapter: our own glide (the browser's smooth scroll overshoots on a page this long).
 let glide = 0;
-function go(i) {
-  const to = maxScroll() * (i === 0 ? 0 : (i + 0.5) / CHAPTERS), from = scrollY, t0 = performance.now(), dur = reduced ? 0 : Math.min(1800, 500 + Math.abs(to - from) * 0.08);
+function go(i) { goTo(i === 0 ? 0 : (i + 0.5) / CHAPTERS); }
+function goTo(frac) {
+  const to = maxScroll() * frac, from = scrollY, t0 = performance.now(), dur = reduced ? 0 : Math.min(1800, 500 + Math.abs(to - from) * 0.08);
   const id = ++glide;
   const step = (now) => {
     if (id !== glide) return;
@@ -468,7 +522,7 @@ const RIGS = [
   [[0, 3.2, 9.5], [0, .9, -7], 38],           // 02 chase, boards passing
   [[0, 17, 3], [0, 0, -3], 40],               // 03 from above, sector arches
   [[-4.2, .9, 8.4], [0, .55, -2], 34],        // 04 low behind the rear wheel
-  [[-.6, .7, -9.5], [0, .62, 0], 28],         // 05 head-on
+  [[-2.6, 2.6, 9], [0, .8, -8], 36],          // 05 chase from the inside, through the gates
   [[9, 4.6, -9], [0, .4, 0], 34],             // 06 pulling away, wide
 ];
 const ease = (x) => x * x * (3 - 2 * x);
@@ -485,7 +539,28 @@ function rigAt(p) {
 const chEls = [...document.querySelectorAll('.ch')];
 const navEls = [...document.querySelectorAll('.index a')];
 let shown = -1;
+const projSets = {};
+for (const ch of [2, 5]) {
+  const sec = document.querySelector(`#c${ch}`);
+  projSets[ch] = { items: [...sec.querySelectorAll('.proj > li')], tabs: [...sec.querySelectorAll('.proj-nav button')], num: sec.querySelector('.proj-num') };
+  projSets[ch].tabs.forEach((b, k) => b.addEventListener('click', () => goTo((ch + GATE_F(k, projSets[ch].items.length) - .09) / CHAPTERS)));
+}
+const projShown = { 2: -1, 5: -1 };
+function projects(p) {
+  for (const ch of [2, 5]) {
+    const set = projSets[ch], n = set.items.length, step = .78 / (n - 1);
+    // the project shown is the gate the car is driving towards; it changes just after the car goes through
+    const f = p * CHAPTERS - ch;
+    const k = Math.max(0, Math.min(n - 1, Math.floor((f - .1) / step - .2) + 1));
+    if (k === projShown[ch]) continue;
+    projShown[ch] = k;
+    set.items.forEach((el, j) => el.classList.toggle('on', j === k));
+    set.tabs.forEach((el, j) => el.classList.toggle('on', j === k));
+    if (set.num) set.num.textContent = String(k + 1).padStart(2, '0');
+  }
+}
 function hud(p, speed) {
+  projects(p);
   const i = Math.max(0, Math.min(CHAPTERS - 1, Math.floor(p * CHAPTERS + 0.08)));
   if (i !== shown) {
     shown = i;
@@ -654,6 +729,14 @@ function frame() {
   thread.material.uniforms.uCar.value = u;
   thread.material.uniforms.uTime.value = now / 1000;
   for (const m of boardMats) m.uniforms.uTime.value = now / 1000;
+  for (const gt of gates) {
+    const U = gt.mat.uniforms; U.uTime.value = now / 1000;
+    const d = u - gt.u;
+    if (gt.prevD !== undefined && Math.sign(d) !== Math.sign(gt.prevD) && Math.abs(d) < .01) U.uHit.value = 1;   // the car just went through
+    gt.prevD = d;
+    U.uHit.value = Math.max(0, U.uHit.value - dt * 1.4);
+    U.uLive.value += ((gt.ch === shown && gt.k === projShown[gt.ch] ? 1 : 0) - U.uLive.value) * Math.min(1, dt * 6);
+  }
   arches.forEach((a, i) => { a.material.opacity = .55 + .35 * Math.sin(now * .004 + i * 2); });
   dust.rotation.y = Math.sin(now * 0.00005) * 0.02;
   lens.uniforms.uSpeed.value = Math.min(smoothKmh / 300, 1) * .9;

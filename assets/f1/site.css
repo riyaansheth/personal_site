@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
-.track { height: 2400vh; pointer-events: none; }
+.track { height: 3000vh; pointer-events: none; }
 
 /* ---------- Gate: five lights ---------- */
 .gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #101316 0%, #040505 70%); transition: opacity 1s var(--ease), visibility 1s; }
@@ -159,3 +159,23 @@ body.gated .hud, body.gated .index, body.gated .telemetry, body.gated .classic, 
   .ch { transition: opacity .3s; transform: none; filter: none; }
 }
 .ch-wide .big { font-size: clamp(32px, 3.6vw, 54px); margin-bottom: 16px; }
+
+/* project chapters: one project at a time, in step with the gate the car is going through */
+.ch-proj { width: min(560px, calc(100vw - 2 * var(--pad))); }
+.ch-proj .big { font-size: clamp(32px, 3.6vw, 54px); margin-bottom: 14px; }
+.proj-bar { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; flex-wrap: wrap; }
+.proj-count { margin: 0 !important; font-size: 12px; letter-spacing: .1em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.proj-count b { color: var(--ink); font-size: 15px; }
+.proj-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.proj-nav button { border: 1px solid rgba(255,255,255,.14); background: rgba(8,10,12,.5); border-radius: 999px; padding: 5px 10px; font-size: 11px; color: var(--dim); transition: color .3s, border-color .3s, background .3s; }
+.proj-nav button:hover { color: var(--ink); }
+.proj-nav button.on { color: #041210; background: var(--teal); border-color: var(--teal); }
+.proj { list-style: none; margin: 0 0 16px; padding: 0; display: grid; }
+.proj > li { grid-area: 1 / 1; padding: 22px 24px; border-radius: 16px; background: rgba(8, 10, 12, .62); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(14px);
+  opacity: 0; transform: translateY(14px) scale(.98); filter: blur(4px); pointer-events: none; transition: opacity .45s var(--ease), transform .6s var(--ease), filter .45s var(--ease); }
+.proj > li.on { opacity: 1; transform: none; filter: none; pointer-events: auto; border-color: rgba(0,215,196,.45); box-shadow: 0 0 40px rgba(0,215,196,.12); }
+.proj > li > a, .proj > li > div { display: block; text-decoration: none; color: inherit; }
+.proj small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); }
+.proj h3 { margin: 6px 0 8px; font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; letter-spacing: -.02em; }
+.proj p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--dim); max-width: none; }
+.proj .tags { font-size: 12px; }
