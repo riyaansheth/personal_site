@@ -624,12 +624,41 @@ function engineTick(speed, dt) {
   audio.out.gain.setTargetAtTime(audio.on ? .8 : 0, t, .25);
 }
 const soundBtn = $('#sound');
+// ---------------------------------------------------------------- background music
+// Starts as the page loads. Browsers only allow sound after the visitor's first click or key press, so if the
+// first attempt is refused it starts on that first touch (on this page, usually the start screen).
+const music = new Audio('assets/audio/song.mp3');
+music.loop = true; music.preload = 'auto'; music.volume = 0;
+let musicOn = true, musicFade = 0;
+function fadeMusic(to, secs = 1.6) {
+  cancelAnimationFrame(musicFade);
+  const from = music.volume, t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / (secs * 1000)));
+    music.volume = from + (to - from) * k;
+    if (k < 1) musicFade = requestAnimationFrame(step); else if (to === 0) music.pause();
+  };
+  musicFade = requestAnimationFrame(step);
+}
+function startMusic() {
+  if (!musicOn) return;
+  const p = music.play();
+  if (p) p.then(() => fadeMusic(.6)).catch(() => {});
+  else fadeMusic(.6);
+}
+startMusic();
+const firstTouch = (e) => { if (musicOn && music.paused && !(e.target.closest && e.target.closest('[data-enter=muted]'))) startMusic(); };
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, firstTouch, { capture: true });
+
 function setSound(on) {
   engine(on);
+  musicOn = on;
+  if (on) startMusic(); else fadeMusic(0, .5);
   soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
   soundBtn.querySelector('em').textContent = on ? 'on' : 'off';
 }
 soundBtn.addEventListener('click', () => setSound(soundBtn.getAttribute('aria-pressed') !== 'true'));
+soundBtn.setAttribute('aria-pressed', 'true'); soundBtn.querySelector('em').textContent = 'on';   // the music is on from the start
 
 // ---------------------------------------------------------------- gate: lights fill as the car loads, then go out
 const gateEl = $('#gate'), bulbs = [...document.querySelectorAll('.lights span')];
@@ -650,7 +679,7 @@ function gateTick(now) {
 }
 document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => {
   entered = true;
-  if (b.dataset.enter === 'sound') setSound(true);
+  setSound(b.dataset.enter === 'sound');
   gateEl.classList.add('out');
   document.body.classList.remove('gated');
   if (location.hash) { const n = +location.hash.replace('#c', ''); if (n >= 0 && n < CHAPTERS) setTimeout(() => go(n), 600); }
@@ -762,4 +791,4 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(Math.min(CHAPTERS - 1, i + 1)); }
   if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(Math.max(0, i - 1)); }
 });
-window.__lap = { go, wheels, renderer, scene, get prog() { return prog; } };       // used by the screenshot tests
+window.__lap = { go, wheels, renderer, scene, music, get prog() { return prog; } };       // used by the screenshot tests
