@@ -8,6 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CHAPTERS = 7;
 const NAMES = ['Lights out', 'Driver profile', 'The work', 'Telemetry', 'The season', 'Garage builds', 'Pit radio'];
@@ -156,30 +157,84 @@ const frameAt = (u) => {
   const side = new THREE.Vector3().crossVectors(t, new THREE.Vector3(0, 1, 0)).normalize();
   return { p, t, side };
 };
-function label(text, sub, w = 1024, h = 512, accent = '#00d7c4') {
+// Project boards: big LED billboards. Sharp canvas art, a neon frame in the project's colour that blooms, a light sweep
+// and a live equaliser, and a pool of the same colour on the ground below.
+function billboardArt(num, title, sub, tags, accent) {
+  const w = 2048, h = 1024;
   return canvasTex(w, h, (x) => {
-    x.fillStyle = 'rgba(6,8,10,.92)'; x.fillRect(0, 0, w, h);
-    x.strokeStyle = 'rgba(255,255,255,.14)'; x.lineWidth = 3; x.strokeRect(6, 6, w - 12, h - 12);
-    x.fillStyle = accent; x.fillRect(6, 6, 14, h - 12);
-    x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '600 34px Manrope, sans-serif'; x.fillText(sub.toUpperCase(), 64, 92);
-    x.fillStyle = '#f2f4f5'; x.font = '400 92px Manrope, sans-serif';
-    const words = text.split(' '); let line = '', y = 230;
-    for (const wd of words) { if (x.measureText(line + wd).width > w - 120) { x.fillText(line, 64, y); line = ''; y += 104; } line += wd + ' '; }
-    x.fillText(line, 64, y);
-    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(0,215,196,${.15 + Math.random() * .5})`; const bh = 10 + Math.random() * 70; x.fillRect(64 + i * 22, h - 40 - bh, 12, bh); }
+    const bg = x.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#05080a'); bg.addColorStop(.55, '#0a1013'); bg.addColorStop(1, accent + '55');
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    const glow = x.createRadialGradient(w * .82, h * .2, 0, w * .82, h * .2, w * .6);
+    glow.addColorStop(0, accent + '66'); glow.addColorStop(1, accent + '00');
+    x.fillStyle = glow; x.fillRect(0, 0, w, h);
+    // giant outlined number behind everything
+    x.font = '800 720px Manrope, sans-serif'; x.textAlign = 'right'; x.lineWidth = 6; x.strokeStyle = accent + '55';
+    x.strokeText(num, w - 40, h - 90); x.textAlign = 'left';
+    // accent bar + kicker
+    x.fillStyle = accent; x.fillRect(110, 120, 120, 14);
+    x.font = '700 56px Manrope, sans-serif'; x.fillStyle = accent; x.fillText(sub.toUpperCase(), 260, 150);
+    // the title, as big as it fits
+    let size = 230; x.font = `800 ${size}px Manrope, sans-serif`;
+    const lines = (t) => { const out = []; let line = ''; for (const wd of t.split(' ')) { const tryL = line ? line + ' ' + wd : wd; if (x.measureText(tryL).width > w - 260 && line) { out.push(line); line = wd; } else line = tryL; } out.push(line); return out; };
+    let L = lines(title);
+    while ((L.length > 2 || L.some((l) => x.measureText(l).width > w - 220)) && size > 110) { size -= 10; x.font = `800 ${size}px Manrope, sans-serif`; L = lines(title); }
+    x.fillStyle = '#ffffff'; x.shadowColor = accent; x.shadowBlur = 40;
+    L.forEach((l, k) => x.fillText(l, 106, 220 + size * (k + 1) * .98));
+    x.shadowBlur = 0;
+    x.font = '600 52px Manrope, sans-serif'; x.fillStyle = 'rgba(255,255,255,.78)';
+    x.fillText(tags, 110, 220 + size * L.length * .98 + 110);
+    // LED dot mesh over the whole face
+    x.fillStyle = 'rgba(0,0,0,.28)';
+    for (let yy = 0; yy < h; yy += 8) x.fillRect(0, yy, w, 3);
   });
 }
-function board(u, sideOff, text, sub, accent, height = 7, scale = 1) {
+const boardMats = [];
+function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
+  const { height = 8.5, scale = 1.6, faceAhead = false } = opts;
   const { p, t, side } = frameAt(u);
-  const tex = label(text, sub, 1024, 512, accent);
+  const W = 10 * scale, H = 5 * scale;
   const g = new THREE.Group();
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(10 * scale, 5 * scale), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }));
-  panel.position.y = height;
-  const legM = new THREE.MeshStandardMaterial({ color: '#202428', roughness: .4, metalness: .8 });
-  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.25, height - 2.5 * scale, .25), legM); leg.position.set(s * 4.2 * scale, (height - 2.5 * scale) / 2, -.1); g.add(leg); }
-  g.add(panel);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uSeed: { value: Math.random() * 10 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader: `uniform sampler2D map; uniform float uTime, uSeed; uniform vec3 uAccent; varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(map, vUv).rgb;
+        float t = uTime + uSeed;
+        // a bright sweep crossing the face every few seconds
+        float sx = fract(t * .22) * 2.2 - .6;
+        float band = smoothstep(.14, 0., abs(vUv.x - sx + (vUv.y - .5) * .35));
+        c += band * (.22 + c * .9);
+        // live equaliser along the bottom
+        float col = floor(vUv.x * 48.), cx = fract(vUv.x * 48.);
+        float lvl = .05 + .11 * (.5 + .5 * sin(t * (2.3 + mod(col * 1.7, 3.1)) + col * 1.3)) * (.6 + .4 * sin(col * .37 + t));
+        float bar = step(cx, .62) * step(vUv.y, lvl) * step(.022, vUv.y);
+        c = mix(c, mix(uAccent, vec3(1.), vUv.y * 3.), bar * .9);
+        // gentle flicker, brighter than the night around it
+        c *= 1.12 + .04 * sin(t * 31.) * sin(t * 7.);
+        gl_FragColor = vec4(c, 1.); }`,
+    side: THREE.DoubleSide, toneMapped: false,
+  });
+  boardMats.push(mat);
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  panel.position.y = height; g.add(panel);
+  // neon frame: bright enough to bloom
+  const neon = new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(2.6), toneMapped: false });
+  const e = .14;
+  for (const [w2, h2, x2, y2] of [[W + e * 2, e, 0, H / 2 + e / 2], [W + e * 2, e, 0, -H / 2 - e / 2], [e, H, -W / 2 - e / 2, 0], [e, H, W / 2 + e / 2, 0]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, e), neon); b.position.set(x2, height + y2, -.02); g.add(b);
+  }
+  // back plate and legs
+  const legM = new THREE.MeshStandardMaterial({ color: '#15181b', roughness: .45, metalness: .85 });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W + .3, H + .3, .25), legM); back.position.set(0, height, -.18); g.add(back);
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.32, height - H / 2, .32), legM); leg.position.set(s * W * .36, (height - H / 2) / 2, -.18); g.add(leg); }
+  // pool of light on the ground
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, W * .9), new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(accent), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(0, .05, 2.2); g.add(pool);
   g.position.copy(p).addScaledVector(side, sideOff);
-  g.lookAt(p.clone().addScaledVector(t, -14).addScaledVector(side, sideOff * .2).setY(height));
+  const aim = faceAhead ? p.clone().addScaledVector(t, 22) : p.clone().addScaledVector(t, -22);
+  g.lookAt(aim.addScaledVector(side, sideOff * .25).setY(height));
   scene.add(g);
   return g;
 }
@@ -201,9 +256,9 @@ const lightsOn = [];
   scene.add(g);
 }
 // 02 The work: three timing boards. 03 Telemetry: sector arches in sector colours. 04 The season: position boards.
-board(chapterAt(2) - 0.012, 11, 'AI Lead Generation Platform', 'Project 01 · Laravel · Claude API', '#00d7c4');
-board(chapterAt(2) + 0.004, -11, 'Larry', 'Project 02 · AI business consultant', '#c3c9cf');
-board(chapterAt(2) + 0.02, 11, 'Postify', 'Project 03 · Live at DIZRUPT', '#00d7c4');
+board(chapterAt(2) - 0.014, 13, '01', 'AI Lead Generation Platform', 'Project 01 · AI agents', 'Laravel · Claude API · WhatsApp', '#00d7c4');
+board(chapterAt(2) + 0.004, -13, '02', 'Larry', 'Project 02 · AI consultant', 'Next.js · Claude · Voice', '#ff3b5c');
+board(chapterAt(2) + 0.022, 13, '03', 'Postify', 'Project 03 · Live at DIZRUPT', 'Self-hosted social scheduler', '#ffb81c');
 const arches = [];
 ['#a24dff', '#19c75a', '#f4d300'].forEach((c, k) => {
   const { p, t } = frameAt(chapterAt(3) - 0.014 + k * 0.012);
@@ -211,10 +266,13 @@ const arches = [];
   arch.rotation.x = -Math.PI / 2; arch.rotation.z = Math.atan2(t.x, t.z) + Math.PI / 2;
   arch.position.copy(p).setY(.04); scene.add(arch); arches.push(arch);
 });
-board(chapterAt(4) - 0.012, -11, 'DIZRUPT', 'P1 · AI & Automation · 2026', '#00d7c4');
-board(chapterAt(4) + 0.002, 11, 'Atlas SkillTech', 'P2 · Robotics instructor · 2025', '#c3c9cf');
-board(chapterAt(4) + 0.016, -11, 'Farz AI · VIDVATTA', 'P3–P4 · Cloud · SEO · 2024', '#c3c9cf');
-board(chapterAt(5) - 0.006, 12, 'Garage builds', 'Onboard Intelligence · AI Job Agent · Grade Book', '#ff2a2a');
+board(chapterAt(4) - 0.012, -12, 'P1', 'DIZRUPT', 'P1 · AI & Automation', '2026 · three tools in production', '#00d7c4', { scale: 1.3, height: 7.5 });
+board(chapterAt(4) + 0.002, 12, 'P2', 'Atlas SkillTech', 'P2 · Robotics instructor', '2025 · Arduino · C++', '#c3c9cf', { scale: 1.3, height: 7.5 });
+board(chapterAt(4) + 0.016, -12, 'P3', 'Farz AI · VIDVATTA', 'P3–P4 · Cloud · SEO', '2024 · AWS · Azure · Analytics', '#c3c9cf', { scale: 1.3, height: 7.5 });
+// 05 Garage builds: the camera sits ahead of the car looking back, so these face forward and line the road behind it.
+board(chapterAt(5) - 0.016, -14, 'G1', 'OverdriveGP', 'Garage · macOS racing game', 'Swift · SceneKit · Metal', '#ff2a2a', { faceAhead: true, height: 6.5 });
+board(chapterAt(5) - 0.03, 14, 'G2', 'Lectern', 'Garage · study + screen time', 'Swift · Java algorithms', '#00d7c4', { faceAhead: true, height: 6.5 });
+board(chapterAt(5) - 0.044, -14, 'G3', 'Islet', 'Garage · Dynamic Island for Mac', 'Swift · Core Animation', '#a24dff', { faceAhead: true, height: 6.5 });
 // The finish: a chequered line and the pit wall's lamp.
 {
   const { p, t, side } = frameAt(chapterAt(6) + 0.01);
@@ -305,8 +363,47 @@ new GLTFLoader().load('assets/3d/w13.glb', (gltf) => {
     parts.forEach(({ o }) => pivot.attach(o));
     wheels.push({ pivot, r: Math.max(.2, box.getSize(new THREE.Vector3()).y / 2) });
   }
-  carReady = true; gate.loaded = true; gate.pct = 100;
+  // Fewer draw calls: everything that shares a material and moves together becomes one mesh (same look, ~190 → a few dozen).
+  car.updateMatrixWorld(true);
+  const bake = (owner, meshes) => {
+    const ownerInv = owner.matrixWorld.clone().invert(), sets = new Map();
+    for (const o of meshes) {
+      if (Array.isArray(o.material) || o.isSkinnedMesh || o.morphTargetInfluences) continue;
+      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone());
+      const key = o.material.uuid + '|' + Object.keys(g.attributes).sort().join(',');
+      g.applyMatrix4(ownerInv.clone().multiply(o.matrixWorld));
+      for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k];
+      if (!sets.has(key)) sets.set(key, { mat: o.material, geos: [], srcs: [] });
+      sets.get(key).geos.push(g); sets.get(key).srcs.push(o);
+    }
+    for (const { mat, geos, srcs } of sets.values()) {
+      if (srcs.length < 2) continue;
+      const merged = mergeGeometries(geos, false);
+      if (!merged) continue;
+      srcs.forEach((o) => o.parent.remove(o));
+      const one = new THREE.Mesh(merged, mat); one.frustumCulled = false; owner.add(one);
+    }
+  };
+  const inPivot = new Set(), body = [];
+  wheels.forEach((w) => w.pivot.traverse((o) => { if (o.isMesh) inPivot.add(o); }));
+  m.traverse((o) => { if (o.isMesh && !inPivot.has(o)) body.push(o); });
+  bake(car, body);
+  wheels.forEach((w) => { const ms = []; w.pivot.traverse((o) => { if (o.isMesh) ms.push(o); }); bake(w.pivot, ms); });
+  // Compile every shader and upload every texture now, behind the start lights, so nothing stalls the first time it is seen.
+  carReady = true; gate.pct = 100;
+  prewarm().finally(() => { gate.loaded = true; });
 }, (e) => { if (e.total) gate.pct = Math.min(99, Math.round(e.loaded / e.total * 100)); }, () => { gate.loaded = true; gate.pct = 100; });
+
+async function prewarm() {
+  scene.traverse((o) => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) for (const v of Object.values(m)) if (v && v.isTexture) renderer.initTexture(v);
+    if (o.material && o.material.uniforms) for (const u of Object.values(o.material.uniforms)) if (u.value && u.value.isTexture) renderer.initTexture(u.value);
+  });
+  try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+  // one full frame through the effects too, so their buffers and shaders exist before the lap starts
+  composer.render(0);
+}
 
 // ---------------------------------------------------------------- post: bloom, then lens (aberration, vignette)
 const composer = new EffectComposer(renderer);
@@ -320,9 +417,15 @@ const lens = new ShaderPass({
     void main(){ vec2 c = vUv - .5; float r = dot(c,c); vec2 off = c * (uAb + uSpeed * .006) * (1. + r * 4.);
       vec4 col = vec4(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b, 1.);
       // speed: a radial streak toward the edges
-      vec3 acc = vec3(0.); for (int i = 1; i <= 6; i++) acc += texture2D(tDiffuse, vUv - c * float(i) * .006 * uSpeed).rgb;
-      col.rgb = mix(col.rgb, acc / 6., clamp(uSpeed * r * 3., 0., .8));
+      if (uSpeed > .004) {
+        vec3 acc = vec3(0.); for (int i = 1; i <= 6; i++) acc += texture2D(tDiffuse, vUv - c * float(i) * .006 * uSpeed).rgb;
+        col.rgb = mix(col.rgb, acc / 6., clamp(uSpeed * r * 3., 0., .8));
+      }
       col.rgb *= 1. - r * .9;
+      // film grain, six new patterns a second (drawn here so the page needs no full-screen blended layer)
+      float fr = floor(uTime * 6.);
+      float n = fract(sin(dot(gl_FragCoord.xy + fr * vec2(37.1, 91.7), vec2(12.9898, 78.233))) * 43758.5453);
+      col.rgb += (n - .5) * .045 * (.35 + col.rgb);
       gl_FragColor = col; }`,
 });
 composer.addPass(lens);
@@ -331,7 +434,9 @@ composer.addPass(new OutputPass());
 // ---------------------------------------------------------------- scroll → lap
 const trackEl = $('#track');
 let target = 0, prog = 0, vel = 0;
-const maxScroll = () => Math.max(1, trackEl.offsetHeight - innerHeight);
+let maxS = 0;
+const maxScroll = () => maxS || (maxS = Math.max(1, trackEl.offsetHeight - innerHeight));
+new ResizeObserver(() => { maxS = 0; }).observe(trackEl);   // re-measured only when the layout really changes
 addEventListener('scroll', () => { target = Math.min(1, Math.max(0, scrollY / maxScroll())); }, { passive: true });
 // Jump to a chapter: our own glide (the browser's smooth scroll overshoots on a page this long).
 let glide = 0;
@@ -389,15 +494,26 @@ function hud(p, speed) {
     $('#ch-now').textContent = String(i).padStart(2, '0');
     $('#rail-tag').textContent = `${String(i).padStart(2, '0')} ${NAMES[i]}`;
   }
-  $('#rail-fill').style.height = `${p * 100}%`;
-  $('#rail-tag').style.top = `${p * 100}%`;
+  const pr = Math.round(p * 2000) / 2000;
+  if (pr !== hudLast.p) {
+    hudLast.p = pr;
+    railFill.style.transform = `scaleY(${pr})`;
+    railTag.style.transform = `translateY(${pr * railH}px) translateY(-50%)`;
+  }
   const kmh = Math.round(speed);
-  $('#kmh').textContent = kmh;
-  const gear = kmh < 4 ? 'N' : Math.min(8, 1 + Math.floor(kmh / 42));
-  $('#gear').textContent = gear;
-  const band = gear === 'N' ? 0 : ((kmh % 42) / 42) * .7 + .3;
-  $('#rpm').style.width = `${band * 100}%`;
+  if (kmh !== hudLast.kmh) {
+    hudLast.kmh = kmh;
+    kmhEl.textContent = kmh;
+    const gear = kmh < 4 ? 'N' : Math.min(8, 1 + Math.floor(kmh / 42));
+    if (gear !== hudLast.gear) { hudLast.gear = gear; gearEl.textContent = gear; }
+    const band = gear === 'N' ? 0 : ((kmh % 42) / 42) * .7 + .3;
+    rpmEl.style.transform = `scaleX(${band})`;
+  }
 }
+const railFill = $('#rail-fill'), railTag = $('#rail-tag'), kmhEl = $('#kmh'), gearEl = $('#gear'), rpmEl = $('#rpm');
+const hudLast = { p: -1, kmh: -1, gear: null };
+let railH = railFill.parentElement.offsetHeight;
+new ResizeObserver(() => { railH = railFill.parentElement.offsetHeight; hudLast.p = -1; }).observe(railFill.parentElement);
 
 // ---------------------------------------------------------------- engine sound
 // A real Formula 1 Mercedes: the Brawn-Mercedes BGP 001 V8 pulling away at Goodwood (recording by Edvvc, Wikimedia
@@ -468,9 +584,31 @@ document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('cli
 // ---------------------------------------------------------------- loop
 let lastNow = performance.now();
 const eye = new THREE.Vector3(), look = new THREE.Vector3(), camLook = new THREE.Vector3();
-let lastLap = lapAt(0), smoothKmh = 0;
+let lastLap = lapAt(0), smoothKmh = 0, lastLit = -1;
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpBack = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const RIM_T = new THREE.Vector3(-4, 2, -3), RIM_R = new THREE.Vector3(4, 1.5, 4), TOP_L = new THREE.Vector3(0, 14, 1);
+// Safety net for slower machines only: if frames run long for a couple of seconds, draw slightly fewer pixels.
+// On a machine that keeps up (any recent Mac) this never fires and the picture stays at full resolution.
+const BASE_PR = renderer.getPixelRatio(), MIN_PR = Math.min(BASE_PR, 1);
+let perfT = 0, perfN = 0, perfSlow = 0;
+function adapt(rawDt) {
+  if (!entered || document.hidden) return;
+  perfT += rawDt; perfN++;
+  if (perfT < 2) return;
+  const avg = perfT / perfN; perfT = 0; perfN = 0;
+  const pr = renderer.getPixelRatio();
+  if (avg > 1 / 48) perfSlow++; else perfSlow = 0;
+  if (perfSlow >= 1 && pr > MIN_PR + .01) {
+    const next = Math.max(MIN_PR, pr - .15);
+    renderer.setPixelRatio(next); composer.setPixelRatio(next); perfSlow = 0;
+  } else if (avg < 1 / 75 && pr < BASE_PR - .01) {
+    const next = Math.min(BASE_PR, pr + .1);
+    renderer.setPixelRatio(next); composer.setPixelRatio(next);
+  }
+}
 function frame() {
-  const now = performance.now(), dt = Math.min((now - lastNow) / 1000, 0.05); lastNow = now;
+  const now = performance.now(), raw = (now - lastNow) / 1000, dt = Math.min(raw, 0.05); lastNow = now;
+  if (raw < .25) adapt(raw);
   gateTick(now);
   // smooth scroll progress: the lap glides rather than jumps
   prog += (target - prog) * (reduced ? 1 : 1 - Math.pow(0.0009, dt));
@@ -483,20 +621,20 @@ function frame() {
   const idle = Math.sin(now * 0.0016) * 0.00004;
   const { p, t, side } = frameAt(u + idle);
   car.position.copy(p);
-  car.lookAt(p.clone().sub(t));            // the model faces -z: look backwards along the tangent
+  car.lookAt(tmpA.copy(p).sub(t));            // the model faces -z: look backwards along the tangent
   // lean into bends
-  const ahead = path.getTangentAt(((u + 0.004) % 1 + 1) % 1);
+  const ahead = path.getTangentAt(((u + 0.004) % 1 + 1) % 1, tmpB);
   const turn = Math.atan2(t.x * ahead.z - t.z * ahead.x, t.x * ahead.x + t.z * ahead.z);
   car.rotateZ(THREE.MathUtils.clamp(turn * 4 * Math.min(smoothKmh / 200, 1), -.06, .06));
   // camera from the chapter's rig, in the car's frame
   const rig = rigAt(prog);
-  const back = t.clone().multiplyScalar(-1);
-  const toWorld = (v) => p.clone().addScaledVector(side, v.x).add(new THREE.Vector3(0, v.y, 0)).addScaledVector(back, v.z);
-  eye.copy(toWorld(rig.eye)); look.copy(toWorld(rig.look));
+  const back = tmpBack.copy(t).multiplyScalar(-1);
+  const toWorld = (v, out) => out.copy(p).addScaledVector(side, v.x).setY(out.y + v.y).addScaledVector(back, v.z);
+  toWorld(rig.eye, eye); toWorld(rig.look, look);
   // pan sideways so the car sits to the right of the words (wide screens only)
   if (innerWidth > 820) {
-    const dir = look.clone().sub(eye), dist = dir.length(); dir.normalize();
-    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    const dir = tmpA.copy(look).sub(eye), dist = dir.length(); dir.normalize();
+    const right = tmpB.crossVectors(dir, UP).normalize();
     const shift = dist * Math.tan(THREE.MathUtils.degToRad(rig.fov / 2)) * camera.aspect * 0.3;
     eye.addScaledVector(right, -shift); look.addScaledVector(right, -shift);
   }
@@ -507,14 +645,15 @@ function frame() {
   camera.lookAt(camLook);
   camera.fov = rig.fov + Math.min(smoothKmh / 300, 1) * 6; camera.updateProjectionMatrix();
   // lights that travel with the car
-  rimTeal.position.copy(toWorld(new THREE.Vector3(-4, 2, -3)));
-  rimRed.position.copy(toWorld(new THREE.Vector3(4, 1.5, 4)));
-  top.position.copy(toWorld(new THREE.Vector3(0, 14, 1))); top.target.position.copy(p);
+  toWorld(RIM_T, rimTeal.position);
+  toWorld(RIM_R, rimRed.position);
+  toWorld(TOP_L, top.position); top.target.position.copy(p);
   // the start lights over the grid: lit while waiting, out once the lap begins
   const startLit = lightsOut ? 0 : Math.min(5, Math.floor(gateShown / 19.5));
-  lightsOn.forEach((l, i) => l.material.color.set(i < startLit ? '#ff1e1e' : '#2a0303'));
+  if (startLit !== lastLit) { lastLit = startLit; lightsOn.forEach((l, i) => l.material.color.set(i < startLit ? '#ff1e1e' : '#2a0303')); }
   thread.material.uniforms.uCar.value = u;
   thread.material.uniforms.uTime.value = now / 1000;
+  for (const m of boardMats) m.uniforms.uTime.value = now / 1000;
   arches.forEach((a, i) => { a.material.opacity = .55 + .35 * Math.sin(now * .004 + i * 2); });
   dust.rotation.y = Math.sin(now * 0.00005) * 0.02;
   lens.uniforms.uSpeed.value = Math.min(smoothKmh / 300, 1) * .9;
@@ -530,6 +669,8 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
   bloom.resolution.set(innerWidth / 2, innerHeight / 2);
+  maxS = 0; railH = railFill.parentElement.offsetHeight; hudLast.p = -1;
+  target = Math.min(1, Math.max(0, scrollY / maxScroll()));
 });
 // keyboard: arrow keys step through chapters
 addEventListener('keydown', (e) => {
@@ -538,4 +679,4 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(Math.min(CHAPTERS - 1, i + 1)); }
   if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(Math.max(0, i - 1)); }
 });
-window.__lap = { go, wheels, get prog() { return prog; } };       // used by the screenshot tests
+window.__lap = { go, wheels, renderer, scene, get prog() { return prog; } };       // used by the screenshot tests
