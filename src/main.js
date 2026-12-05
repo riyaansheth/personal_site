@@ -202,8 +202,8 @@ const lightsOn = [];
 }
 // 02 The work: three timing boards. 03 Telemetry: sector arches in sector colours. 04 The season: position boards.
 board(chapterAt(2) - 0.012, 11, 'AI Lead Generation Platform', 'Project 01 · Laravel · Claude API', '#00d7c4');
-board(chapterAt(2) + 0.004, -11, 'Payment Reconciliation', 'Project 02 · Python · Rules engine', '#c3c9cf');
-board(chapterAt(2) + 0.02, 11, 'Google Review AI Bot', 'Project 03 · Python · Telegram', '#00d7c4');
+board(chapterAt(2) + 0.004, -11, 'Larry', 'Project 02 · AI business consultant', '#c3c9cf');
+board(chapterAt(2) + 0.02, 11, 'Postify', 'Project 03 · Live at DIZRUPT', '#00d7c4');
 const arches = [];
 ['#a24dff', '#19c75a', '#f4d300'].forEach((c, k) => {
   const { p, t } = frameAt(chapterAt(3) - 0.014 + k * 0.012);
@@ -248,6 +248,7 @@ glow.rotation.x = -Math.PI / 2; glow.position.y = .03;
 car.add(glow);
 
 let carReady = false;
+const wheels = [];
 const gate = { pct: 0, loaded: false };
 new GLTFLoader().load('assets/3d/w13.glb', (gltf) => {
   const m = gltf.scene;
@@ -258,6 +259,52 @@ new GLTFLoader().load('assets/3d/w13.glb', (gltf) => {
   if (size.x > size.z) m.rotation.y = Math.PI / 2;      // long side along z
   m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 1.1; } } });
   car.add(m);
+  // Wheels: tyre, rim, hub and nuts of each corner turn together about the axle (inner uprights stay still).
+  car.updateMatrixWorld(true);
+  const inv = car.matrixWorld.clone().invert(), groups = {};
+  const wheelParts = [];
+  m.traverse((o) => {
+    const n = `${o.name} ${o.parent ? o.parent.name : ''}`;
+    if (o.isMesh && /Tyre|Rim|WheelNut|WheelHub/.test(n) && !/Inner/.test(n)) wheelParts.push(o);
+  });
+  // Some parts are one mesh for several wheels: cut them into one piece per corner (by each triangle's middle).
+  const corner = (v) => (v.x > 0 ? 'R' : 'L') + (v.z > 0 ? 'B' : 'F');
+  const pieces = [];
+  for (const o of wheelParts) {
+    const toCar = inv.clone().multiply(o.matrixWorld);
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+    const pos = g.attributes.position, tris = {}, v = new THREE.Vector3();
+    for (let t = 0; t < pos.count; t += 3) {
+      v.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) v.add(new THREE.Vector3().fromBufferAttribute(pos, t + k));
+      v.multiplyScalar(1 / 3).applyMatrix4(toCar);
+      (tris[corner(v)] ||= []).push(t);
+    }
+    const keys = Object.keys(tris);
+    if (keys.length === 1) { pieces.push({ o, k: keys[0] }); continue; }
+    for (const k of keys) {
+      const sub = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(g.attributes)) {
+        const arr = new attr.array.constructor(tris[k].length * 3 * attr.itemSize);
+        tris[k].forEach((t, i) => { for (let j = 0; j < 3 * attr.itemSize; j++) arr[i * 3 * attr.itemSize + j] = attr.array[t * attr.itemSize + j]; });
+        sub.setAttribute(name, new THREE.BufferAttribute(arr, attr.itemSize, attr.normalized));
+      }
+      const piece = new THREE.Mesh(sub, o.material);
+      piece.position.copy(o.position); piece.quaternion.copy(o.quaternion); piece.scale.copy(o.scale);
+      piece.frustumCulled = false;
+      o.parent.add(piece);
+      pieces.push({ o: piece, k });
+    }
+    o.parent.remove(o);
+  }
+  car.updateMatrixWorld(true);
+  for (const { o, k } of pieces) (groups[k] ||= []).push({ o, b: new THREE.Box3().setFromObject(o).applyMatrix4(inv) });
+  for (const parts of Object.values(groups)) {
+    const box = new THREE.Box3(); parts.forEach(({ b }) => box.union(b));
+    const pivot = new THREE.Object3D(); box.getCenter(pivot.position); car.add(pivot); car.updateMatrixWorld(true);
+    parts.forEach(({ o }) => pivot.attach(o));
+    wheels.push({ pivot, r: Math.max(.2, box.getSize(new THREE.Vector3()).y / 2) });
+  }
   carReady = true; gate.loaded = true; gate.pct = 100;
 }, (e) => { if (e.total) gate.pct = Math.min(99, Math.round(e.loaded / e.total * 100)); }, () => { gate.loaded = true; gate.pct = 100; });
 
@@ -429,6 +476,7 @@ function frame() {
   prog += (target - prog) * (reduced ? 1 : 1 - Math.pow(0.0009, dt));
   const u = lapAt(prog);
   const du = u - lastLap; lastLap = u;
+  wheels.forEach((w) => { w.pivot.rotation.x -= du * LEN / w.r; });
   const ms = Math.abs(du) * LEN / Math.max(dt, 1e-3);           // metres per second along the lap
   smoothKmh += (Math.min(ms * 3.6 * 0.55, 330) - smoothKmh) * Math.min(1, dt * 4);
   // the car on the lap; idling on the grid it creeps forward a hair
@@ -490,4 +538,4 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(Math.min(CHAPTERS - 1, i + 1)); }
   if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(Math.max(0, i - 1)); }
 });
-window.__lap = { go, get prog() { return prog; } };       // used by the screenshot tests
+window.__lap = { go, wheels, get prog() { return prog; } };       // used by the screenshot tests

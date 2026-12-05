@@ -120,9 +120,15 @@ body.gated .hud, body.gated .index, body.gated .telemetry, body.gated .classic, 
 .cards h3, .sectors h3, .season h3 { margin: 2px 0 4px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 .cards p, .sectors p, .season p { margin: 0 0 6px; font-size: 13.5px; }
 .tags { font-size: 11px; color: var(--silver); letter-spacing: .04em; opacity: .8; }
-.cards-links a { display: block; text-decoration: none; }
+.cards-links a { display: block; text-decoration: none; color: inherit; }
+.ch-wide { width: min(780px, calc(100vw - 2 * var(--pad))); }
+.cards-grid { grid-template-columns: 1fr 1fr; }
+.cards-grid li { padding: 12px 14px; }
+.cards-grid h3 { font-size: 15px; }
+.cards-grid p { font-size: 12.5px; line-height: 1.45; }
+@media (max-width: 760px) { .cards-grid { grid-template-columns: 1fr; } }
 .cards-links li { transition: border-color .3s, transform .3s var(--ease); }
-.cards-links li:hover { border-color: var(--teal); transform: translateX(4px); }
+.cards-links li:has(a):hover { border-color: var(--teal); transform: translateX(4px); }
 .sectors li { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; }
 .sectors li > b { grid-row: span 3; font-size: 12px; font-weight: 800; display: grid; place-items: center; border-radius: 8px; height: 40px; }
 .s1 { background: #a24dff; } .s2 { background: #19c75a; color: #04110a; } .s3 { background: #f4d300; color: #151200; }
@@ -157,3 +163,4 @@ body.gated .hud, body.gated .index, body.gated .telemetry, body.gated .classic, 
   .grain { animation: none; }
   .ch { transition: opacity .3s; transform: none; filter: none; }
 }
+.ch-wide .big { font-size: clamp(32px, 3.6vw, 54px); margin-bottom: 16px; }
