@@ -205,15 +205,18 @@ function billboardArt(num, title, sub, tags, accent, desc = '') {
   });
 }
 const boardMats = [];
+const carPos = new THREE.Vector3();   // the car's world position, for the on-road screens
 function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
-  const { height = 8.5, scale = 1.6, faceAhead = false, desc = '', legs = .36 } = opts;
+  const { scale = 1.6, faceAhead = false, desc = '', legs = .36, onRoad = false } = opts;
+  let { height = 8.5 } = opts;
   const { p, t, side } = frameAt(u);
   const W = 10 * scale, H = 5 * scale;
+  if (onRoad) height = H / 2 + .02;   // standing on the tarmac
   const g = new THREE.Group();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent, desc) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uSeed: { value: Math.random() * 10 } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-    fragmentShader: `uniform sampler2D map; uniform float uTime, uSeed; uniform vec3 uAccent; varying vec2 vUv;
+    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent, desc) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uSeed: { value: Math.random() * 10 }, uCar: { value: carPos }, uRoad: { value: onRoad ? 1 : 0 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform sampler2D map; uniform float uTime, uSeed, uRoad; uniform vec3 uAccent, uCar; varying vec2 vUv; varying vec3 vW;
       void main(){
         vec3 c = texture2D(map, vUv).rgb;
         float t = uTime + uSeed;
@@ -228,12 +231,24 @@ function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
         c = mix(c, mix(uAccent, vec3(1.), vUv.y * 3.), bar * .9);
         // gentle flicker, brighter than the night around it
         c *= 1.12 + .04 * sin(t * 31.) * sin(t * 7.);
-        gl_FragColor = vec4(c, 1.); }`,
-    side: THREE.DoubleSide, toneMapped: false,
+        float a = 1.;
+        if (uRoad > .5) {
+          // a screen the car drives through: neon rim, see-through face,
+          // a ring of light where the car breaks it, gone before it reaches the camera
+          vec2 e = min(vUv, 1. - vUv) * vec2(16., 8.);
+          float rim = 1. - smoothstep(0., .09, min(e.x, e.y));
+          float d = distance(vW, uCar);
+          float hit = smoothstep(1.6, 0., abs(d - 2.2)) * smoothstep(9., 2., d);
+          c += uAccent * (rim * 2.6 + hit * 1.8);
+          a = clamp(.8 + rim + hit, 0., 1.) * smoothstep(4.5, 13., distance(vW, cameraPosition));
+        }
+        gl_FragColor = vec4(c, a); }`,
+    side: THREE.DoubleSide, toneMapped: false, transparent: onRoad, depthWrite: !onRoad,
   });
   boardMats.push(mat);
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
   panel.position.y = height; g.add(panel);
+  if (!onRoad) {
   // neon frame: bright enough to bloom
   const neon = new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(2.6), toneMapped: false });
   const e = .14;
@@ -247,6 +262,7 @@ function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
   // pool of light on the ground
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, W * .9), new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(accent), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(0, .05, 2.2); g.add(pool);
+  }
   g.position.copy(p).addScaledVector(side, sideOff);
   const aim = faceAhead ? p.clone().addScaledVector(t, 22) : p.clone().addScaledVector(t, -22);
   g.lookAt(aim.addScaledVector(side, sideOff * .25).setY(height));
@@ -283,8 +299,8 @@ function projectBoard(ch, k, n, num, title, sub, tags, desc) {
   const a = lapAt(ch / CHAPTERS), b = lapAt((ch + 1) / CHAPTERS);
   const u = a + (b - a) * (.1 + k * (.8 / (n - 1)));
   boardU[ch][k] = u;
-  // over the middle of the road, high enough to drive under, legs outside the kerbs
-  board(u, 0, num, title, sub, tags, PROJ_BLUE, { desc, scale: 1.7, height: 9.4, legs: .48 });
+  // standing on the road itself: the car drives straight through it
+  board(u, 0, num, title, sub, tags, PROJ_BLUE, { desc, scale: 1.3, onRoad: true });
 }
 [
   ['01', 'AI Lead Generation Platform', 'The work · AI agents', 'Laravel · Claude API · MySQL · WhatsApp', 'Finds leads, qualifies them with AI, and opens the conversation on email and WhatsApp.'],
@@ -760,7 +776,7 @@ function frame() {
   // the car on the lap; idling on the grid it creeps forward a hair
   const idle = Math.sin(now * 0.0016) * 0.00004;
   const { p, t, side } = frameAt(u + idle);
-  car.position.copy(p);
+  car.position.copy(p); carPos.copy(p).setY(.6);
   car.lookAt(tmpA.copy(p).sub(t));            // the model faces -z: look backwards along the tangent
   // lean into bends
   const ahead = path.getTangentAt(((u + 0.004) % 1 + 1) % 1, tmpB);
