@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
-.track { height: 4600vh; pointer-events: none; }
+.track { height: 5000vh; pointer-events: none; }
 
 /* ---------- Gate: five lights ---------- */
 .gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #101316 0%, #040505 70%); transition: opacity 1s var(--ease), visibility 1s; }
@@ -46,7 +46,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-solid:hover { background: var(--teal); border-color: var(--teal); color: #031312; }
 
 /* ---------- HUD ---------- */
-.hud, .index, .telemetry, .classic { position: fixed; z-index: 5; transition: opacity 1.2s var(--ease) .3s; }
+.hud, .index, .telemetry, .classic { position: fixed; z-index: 7; transition: opacity 1.2s var(--ease) .3s; }
 body.gated .hud, body.gated .index, body.gated .telemetry, body.gated .classic, body.gated .chapters { opacity: 0; }
 .hud-top { top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 28px var(--pad); pointer-events: none; }
 .hud-top > * { pointer-events: auto; }
@@ -206,3 +206,33 @@ body.driving .ch.on.ch-end:hover { opacity: 1; }
 
 /* the page's scroll position is the lap: the browser must never nudge it */
 html, body { overflow-anchor: none; }
+
+/* ---------- full-screen takeover: one project (or internship) at a time ---------- */
+#takeover { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: grid; place-items: center; padding: 6vh 6vw;
+  background: radial-gradient(ellipse at 50% 55%, rgba(2,10,18,.62), rgba(2,4,8,.9) 75%);
+  backdrop-filter: blur(calc(var(--k, 0) * 6px)); -webkit-backdrop-filter: blur(calc(var(--k, 0) * 6px)); --acc: #2bb8ff; }
+#takeover.to-intern { --acc: #ffb21e; background: radial-gradient(ellipse at 50% 50%, rgba(40,22,0,.6), rgba(6,3,0,.93) 75%); }
+.to-in { width: min(1100px, 100%); transform: translateY(calc((1 - var(--k, 0)) * 34px)) scale(calc(.96 + var(--k, 0) * .04)); }
+.to-kick { margin: 0 0 18px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--acc); }
+.to-num { margin: 0; font: 800 clamp(16px, 1.6vw, 22px)/1 Manrope, sans-serif; letter-spacing: .12em; color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums; }
+.to-title { margin: 10px 0 18px; font: 800 clamp(44px, 8.4vw, 132px)/.92 Manrope, sans-serif; letter-spacing: -.035em; color: #fff;
+  text-shadow: 0 0 40px color-mix(in srgb, var(--acc) 45%, transparent); }
+.to-role { margin: 0 0 14px; font-size: clamp(18px, 2vw, 28px); font-weight: 600; color: var(--acc); }
+.to-role:empty, .to-tags:empty { display: none; }
+.to-desc { margin: 0 0 22px; max-width: 760px; font-size: clamp(17px, 1.7vw, 24px); line-height: 1.45; color: rgba(255,255,255,.86); }
+.to-tags { margin: 0 0 24px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6);
+  border-top: 1px solid color-mix(in srgb, var(--acc) 50%, transparent); padding-top: 16px; display: inline-block; }
+.to-link { display: inline-block; margin-right: 18px; }
+.to-hint { margin: 26px 0 0; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: rgba(255,255,255,.35); }
+/* internships: bigger, gold, with the grid position as a huge number */
+#takeover.to-intern .to-in { border-left: 4px solid var(--acc); padding-left: clamp(24px, 4vw, 56px); }
+#takeover.to-intern .to-num { font-size: clamp(64px, 11vw, 170px); color: var(--acc); letter-spacing: -.04em; line-height: .9; margin-bottom: 6px;
+  text-shadow: 0 0 60px rgba(255,178,30,.45); }
+#takeover.to-intern .to-title { font-size: clamp(52px, 9.5vw, 150px); }
+#takeover.to-intern .to-kick { color: #ffd27a; }
+/* while a takeover is up, the chapter's own text steps aside */
+.ch { transition: opacity .5s; }
+body.taking .ch.on { opacity: 0 !important; }
+/* the takeover replaces the small cards */
+.ch-proj .proj, #c4 .season { display: none; }
+.to-link[hidden] { display: none; }

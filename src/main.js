@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CHAPTERS = 7;
 // The work (2) and Garage builds (5) get more road and more scroll, so the projects are spread out.
-const WEIGHT = [1, 1, 3.4, 1, 1, 3.4, 1];
+const WEIGHT = [1, 1, 3.4, 1, 3, 3.4, 1];
 const CUM = WEIGHT.reduce((a, w) => (a.push(a[a.length - 1] + w), a), [0]);
 const NAMES = ['Lights out', 'Driver profile', 'The work', 'Telemetry', 'The season', 'Garage builds', 'Pit radio'];
 const TEAL = new THREE.Color('#00d7c4');
@@ -294,10 +294,11 @@ const gates = [];
 // One LED billboard per project, all on the right of the road, each with the project's details on it.
 const PROJ_BLUE = '#2bb8ff';
 // Spread evenly along the road (not by scroll), so the gap between any two is the same.
-const boardU = { 2: [], 5: [] };
+const boardU = { 2: [], 4: [], 5: [] };
+const STOP_F = (k, n) => .1 + k * (.8 / (n - 1));   // where in its chapter each stop stands (0..1)
+const stopU = (ch, k, n) => { const a = lapAt(ch / CHAPTERS), b = lapAt((ch + 1) / CHAPTERS); return a + (b - a) * STOP_F(k, n); };
 function projectBoard(ch, k, n, num, title, sub, tags, desc) {
-  const a = lapAt(ch / CHAPTERS), b = lapAt((ch + 1) / CHAPTERS);
-  const u = a + (b - a) * (.1 + k * (.8 / (n - 1)));
+  const u = stopU(ch, k, n);
   boardU[ch][k] = u;
   // standing on the road itself: the car drives straight through it
   board(u, 0, num, title, sub, tags, PROJ_BLUE, { desc, scale: 1.3, onRoad: true });
@@ -326,9 +327,16 @@ const arches = [];
   arch.geometry.rotateX(-Math.PI / 2); arch.rotation.y = Math.atan2(t.x, t.z);
   arch.position.copy(p).setY(.04); scene.add(arch); arches.push(arch);
 });
-board(chapterAt(4) - 0.014, 13, 'P1', 'DIZRUPT', 'P1 · AI & Automation', '2026 · three tools in production', '#00d7c4', { scale: 1.3, height: 7.5 });
-board(chapterAt(4) + 0.002, 13, 'P2', 'Atlas SkillTech', 'P2 · Robotics instructor', '2025 · Arduino · C++', '#c3c9cf', { scale: 1.3, height: 7.5 });
-board(chapterAt(4) + 0.018, 13, 'P3', 'Farz AI · VIDVATTA', 'P3–P4 · Cloud · SEO', '2024 · AWS · Azure · Analytics', '#c3c9cf', { scale: 1.3, height: 7.5 });
+// 04 The season: internships are the headline act. Not glass on the road but huge gold gantries over the whole
+// track, like a podium arch, and their full-screen panel is gold too.
+const INTERN_GOLD = '#ffb21e';
+const internEls = [...document.querySelectorAll('#c4 .season > li')];
+internEls.forEach((li, k) => {
+  const u = stopU(4, k, internEls.length); boardU[4][k] = u;
+  const pos = li.querySelector('.pos').textContent, co = li.querySelector('h3').firstChild.textContent.trim();
+  const role = li.querySelector('em').textContent, [when] = li.querySelector('p').textContent.split(' · ');
+  board(u, 0, pos, co, `${pos} · ${role}`, when, INTERN_GOLD, { scale: 1.9, height: 10.2, legs: .5 });
+});
 // The finish: a chequered line and the pit wall's lamp.
 {
   const { p, t, side } = frameAt(chapterAt(6) + 0.01);
@@ -518,7 +526,8 @@ document.querySelectorAll('[data-go]').forEach((a) => a.addEventListener('click'
 // Car distance along the lap: quick between chapters, slow through the middle of each so the words can be read.
 function lapAt(p) {
   const x = p * CHAPTERS, i = Math.min(CHAPTERS - 1, Math.floor(x)), f = x - i;
-  const eased = f + 0.62 * Math.sin(2 * Math.PI * f) / (2 * Math.PI);
+  // chapters with stops (projects, internships) run at an even pace so every stop gets the same scroll
+  const eased = (i === 2 || i === 4 || i === 5) ? f : f + 0.62 * Math.sin(2 * Math.PI * f) / (2 * Math.PI);
   return (CUM[i] + WEIGHT[i] * eased) / CUM[CHAPTERS] * 0.94 + 0.01;
 }
 // Chapter p (0..1, equal per chapter) ⇄ page scroll (0..1, longer for the project chapters).
@@ -539,7 +548,7 @@ const RIGS = [
   [[10.5, 1.7, 1.2], [0, .6, .2], 30],        // 01 alongside
   [[0, 2.1, 8.2], [0, .85, -4], 36],          // 02 chase, through the gates
   [[0, 17, 3], [0, 0, -3], 40],               // 03 from above, sector arches
-  [[-4.2, .9, 8.4], [0, .55, -2], 34],        // 04 low behind the rear wheel
+  [[0, 1.6, 8.8], [0, 2.6, -10], 40],         // 04 chase, looking up at the gantries
   [[-2.6, 2.6, 9], [0, .8, -8], 36],          // 05 chase from the inside, through the gates
   [[9, 4.6, -9], [0, .4, 0], 34],             // 06 pulling away, wide
 ];
@@ -558,25 +567,75 @@ const chEls = [...document.querySelectorAll('.ch')];
 const navEls = [...document.querySelectorAll('.index a')];
 let shown = -1;
 const projSets = {};
-for (const ch of [2, 5]) {
+const STOP_CH = [2, 4, 5];
+for (const ch of STOP_CH) {
   const sec = document.querySelector(`#c${ch}`);
-  projSets[ch] = { items: [...sec.querySelectorAll('.proj > li')], tabs: [], num: sec.querySelector('.proj-num') };
+  projSets[ch] = { items: [...sec.querySelectorAll('.proj > li, .season > li')], num: sec.querySelector('.proj-num') };
   const n = projSets[ch].items.length;
-  const jump = (dk) => { const k = Math.max(0, Math.min(n - 1, projShown[ch] + dk)); goTo(progAtU(boardU[ch][k] - .028)); };
-  sec.querySelector('.proj-prev').addEventListener('click', () => jump(-1));
-  sec.querySelector('.proj-next').addEventListener('click', () => jump(1));
+  // arrows land with the car just through the board, its details full screen
+  const jump = (dk) => { const k = Math.max(0, Math.min(n - 1, projShown[ch] + dk)); goTo(progAtU(boardU[ch][k] + gapU(ch) * .28)); };
+  sec.querySelector('.proj-prev')?.addEventListener('click', () => jump(-1));
+  sec.querySelector('.proj-next')?.addEventListener('click', () => jump(1));
 }
-const projShown = { 2: -1, 5: -1 };
+const gapU = (ch) => boardU[ch][1] - boardU[ch][0];
+const projShown = { 2: -1, 4: -1, 5: -1 };
 let carU = 0;
+
+// Full-screen takeover: the car breaks through a board and that project (or internship) fills the screen.
+// It holds while you keep scrolling, then clears so the car can be seen heading for the next one.
+const take = $('#takeover');
+const T = { kick: take.querySelector('.to-kick'), num: take.querySelector('.to-num'), title: take.querySelector('.to-title'), role: take.querySelector('.to-role'), desc: take.querySelector('.to-desc'), tags: take.querySelector('.to-tags'), link: take.querySelector('.to-link') };
+let takeKey = '', takeOp = -1;
+function fillTake(ch, k) {
+  const li = projSets[ch].items[k], n = projSets[ch].items.length, intern = ch === 4;
+  take.classList.toggle('to-intern', intern);
+  if (intern) {
+    const h = li.querySelector('h3'), [when, ...rest] = li.querySelector('p').textContent.split(' · ');
+    T.kick.textContent = k === 0 ? 'Internship · current' : 'Internship';
+    T.num.textContent = li.querySelector('.pos').textContent;
+    T.title.textContent = h.firstChild.textContent.trim();
+    T.role.textContent = `${h.querySelector('em').textContent} · ${when}`;
+    T.desc.textContent = rest.join(' · ');
+    T.tags.textContent = '';
+  } else {
+    T.kick.textContent = (ch === 2 ? 'The work · ' : 'Garage build · ') + li.querySelector('small').textContent;
+    T.num.textContent = `${String(k + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
+    T.title.textContent = li.querySelector('h3').textContent.replace(' ↗', '');
+    T.role.textContent = '';
+    T.desc.textContent = li.querySelector('p').textContent;
+    T.tags.textContent = li.querySelector('.tags').textContent;
+  }
+  const a = li.querySelector('a');
+  T.link.hidden = !a; if (a) T.link.href = a.href;
+}
+function takeover() {
+  let best = null, op = 0;
+  if (!freeK) for (const ch of STOP_CH) {
+    const g = gapU(ch);
+    boardU[ch].forEach((u, k) => {
+      const d = (carU - u) / g;                       // 0 = car at the board, 1 = at the next one
+      const o = THREE.MathUtils.smoothstep(d, -.01, .07) * (1 - THREE.MathUtils.smoothstep(d, .5, .64));
+      if (o > op) { op = o; best = [ch, k]; }
+    });
+  }
+  const key = best ? best.join(':') : takeKey;
+  if (best && key !== takeKey) { takeKey = key; fillTake(...best); }
+  if (Math.abs(op - takeOp) > .004) {
+    takeOp = op;
+    take.style.opacity = op.toFixed(3);
+    take.style.setProperty('--k', op.toFixed(3));
+    document.body.classList.toggle('taking', op > .35);
+    take.style.pointerEvents = op > .6 ? 'auto' : 'none';
+  }
+}
 function projects(p) {
-  for (const ch of [2, 5]) {
+  takeover();
+  for (const ch of STOP_CH) {
     const set = projSets[ch], n = set.items.length, us = boardU[ch];
-    // the project shown is the billboard the car is driving towards; it changes once the car is under it
-    let k = 0; while (k < n - 1 && carU > us[k] + .002) k++;
+    let k = 0; while (k < n - 1 && carU > us[k + 1] - gapU(ch) * .35) k++;
     if (k === projShown[ch]) continue;
     projShown[ch] = k;
     set.items.forEach((el, j) => el.classList.toggle('on', j === k));
-    set.tabs.forEach((el, j) => el.classList.toggle('on', j === k));
     if (set.num) set.num.textContent = String(k + 1).padStart(2, '0');
   }
 }
@@ -851,4 +910,4 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(Math.min(CHAPTERS - 1, i + 1)); }
   if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(Math.max(0, i - 1)); }
 });
-window.__lap = { go, wheels, renderer, scene, music, get prog() { return prog; } };       // used by the screenshot tests
+window.__lap = { get carU() { return carU; }, boardU, go, wheels, renderer, scene, music, get prog() { return prog; } };       // used by the screenshot tests

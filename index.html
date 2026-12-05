@@ -16,7 +16,7 @@
   <link rel="preload" href="assets/manrope-semibold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/3d/w13.glb" as="fetch" crossorigin>
   <script>if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; if (location.hash) history.replaceState(null, '', location.pathname + location.search); addEventListener('load', () => scrollTo(0, 0));</script>
-  <link rel="stylesheet" href="assets/f1/site.css?v=20df12617a">
+  <link rel="stylesheet" href="assets/f1/site.css?v=ff817ea67b">
 </head>
 <body class="gated">
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -69,6 +69,18 @@
   <a class="classic" href="classic.html">Classic portfolio <span aria-hidden="true">↗</span></a>
 
   <!-- Chapters: shown one at a time as the lap goes on -->
+  <div id="takeover" aria-live="polite" style="opacity:0">
+    <div class="to-in">
+      <p class="to-kick"></p>
+      <p class="to-num"></p>
+      <h2 class="to-title"></h2>
+      <p class="to-role"></p>
+      <p class="to-desc"></p>
+      <p class="to-tags"></p>
+      <a class="to-link btn" target="_blank" rel="noopener" hidden>View on GitHub ↗</a>
+      <p class="to-hint">Keep scrolling</p>
+    </div>
+  </div>
   <main id="main" class="chapters">
     <section class="ch ch-hero" id="c0" data-ch="0">
       <p class="status"><i></i>Open to freelance projects · Mumbai, India</p>
@@ -117,6 +129,7 @@
     <section class="ch" id="c4" data-ch="4">
       <p class="label"><b>04</b><i></i>The season</p>
       <h2 class="big">Learning. Building. <br>Shipping.</h2>
+      <div class="proj-bar"><button type="button" class="proj-prev" aria-label="Previous internship">←</button><p class="proj-count"><b class="proj-num">01</b> / 04</p><button type="button" class="proj-next" aria-label="Next internship">→</button></div>
       <ol class="season">
         <li><span class="pos">P1</span><div><h3>DIZRUPT <em>AI & Automation Intern</em></h3><p>May 2026 – present · Lead-gen CRM, payment reconciliation and a Google Review AI bot for real clients. Three production tools.</p></div></li>
         <li><span class="pos">P2</span><div><h3>Atlas SkillTech University <em>Robotics Instructor</em></h3><p>2025 · Arduino and C++ for students aged 16 to 18, from first circuit to finished robot.</p></div></li>
@@ -161,6 +174,6 @@
 
   <div id="track" class="track" aria-hidden="true"></div>
   <noscript><p class="noscript">This lap needs JavaScript. <a href="classic.html">Open the classic portfolio</a>.</p></noscript>
-  <script type="module" src="assets/f1/app.js?v=20df12617a"></script>
+  <script type="module" src="assets/f1/app.js?v=ff817ea67b"></script>
 </body>
 </html>
