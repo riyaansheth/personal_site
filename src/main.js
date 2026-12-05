@@ -621,7 +621,7 @@ function engineTick(speed, dt) {
   audio.idle.g.gain.setTargetAtTime(audio.on ? .55 * Math.cos(d * Math.PI / 2) : 0, t, .08);
   audio.full.g.gain.setTargetAtTime(audio.on ? .9 * Math.sin(d * Math.PI / 2) : 0, t, .08);
   audio.full.src.playbackRate.setTargetAtTime(.94 + d * .12, t, .1);
-  audio.out.gain.setTargetAtTime(audio.on ? .8 : 0, t, .25);
+  audio.out.gain.setTargetAtTime(audio.on ? .16 : 0, t, .25);
 }
 const soundBtn = $('#sound');
 // ---------------------------------------------------------------- background music
