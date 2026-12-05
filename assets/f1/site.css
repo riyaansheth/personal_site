@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
-.track { height: 3000vh; pointer-events: none; }
+.track { height: 4000vh; pointer-events: none; }
 
 /* ---------- Gate: five lights ---------- */
 .gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #101316 0%, #040505 70%); transition: opacity 1s var(--ease), visibility 1s; }
@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lights span.on { background: radial-gradient(circle at 40% 35%, #ff9a9a 0 12%, #ff1e1e 40%, #a00000 100%); box-shadow: 0 0 24px 6px rgba(255, 30, 30, .55), 0 0 80px 10px rgba(255, 0, 0, .25); }
 .gate-status { margin: 28px 0 0; color: var(--dim); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; min-height: 1.6em; }
 .gate-status b { color: var(--ink); font-weight: 600; }
-.gate-actions { margin-top: 26px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.gate-actions { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; align-items: center; }
 .gate-actions[hidden] { display: none; }
 .gate-hint { margin-top: 34px; color: var(--faint); font-size: 12px; letter-spacing: .08em; }
 .gate-hint a { color: var(--dim); }
@@ -166,7 +166,8 @@ body.gated .hud, body.gated .index, body.gated .telemetry, body.gated .classic, 
 .proj-bar { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; flex-wrap: wrap; }
 .proj-count { margin: 0 !important; font-size: 12px; letter-spacing: .1em; color: var(--dim); font-variant-numeric: tabular-nums; }
 .proj-count b { color: var(--ink); font-size: 15px; }
-.proj-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.proj-prev, .proj-next { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(8,10,12,.5); color: var(--ink); font-size: 13px; display: grid; place-items: center; transition: border-color .3s, background .3s; }
+.proj-prev:hover, .proj-next:hover { border-color: var(--teal); background: rgba(0,215,196,.12); }
 .proj-nav button { border: 1px solid rgba(255,255,255,.14); background: rgba(8,10,12,.5); border-radius: 999px; padding: 5px 10px; font-size: 11px; color: var(--dim); transition: color .3s, border-color .3s, background .3s; }
 .proj-nav button:hover { color: var(--ink); }
 .proj-nav button.on { color: #041210; background: var(--teal); border-color: var(--teal); }
@@ -179,3 +180,29 @@ body.gated .hud, body.gated .index, body.gated .telemetry, body.gated .classic, 
 .proj h3 { margin: 6px 0 8px; font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; letter-spacing: -.02em; }
 .proj p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--dim); max-width: none; }
 .proj .tags { font-size: 12px; }
+
+.free-hint { display: flex; align-items: center; gap: 10px; font-size: 12px !important; letter-spacing: .06em; color: var(--teal) !important; }
+.free-hint span { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 10px var(--teal); animation: pulse 1.6s infinite; }
+.free-hint b { color: var(--ink); font-weight: 600; white-space: nowrap; margin-left: 6px; }
+@keyframes pulse { 50% { opacity: .3 } }
+.proj > li { padding: 20px 22px; }
+
+/* free driving after the last chapter: the words step back so the car has the screen */
+.ch.on.ch-end { transition: opacity .9s var(--ease), transform 1.1s var(--ease), filter .9s var(--ease); }
+body.driving .ch.on.ch-end { opacity: .22; }
+body.driving .ch.on.ch-end:hover { opacity: 1; }
+
+/* sound toggles: engine and music, each on or off */
+.toggles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.tog { display: inline-flex; align-items: center; gap: 9px; padding: 8px 14px 8px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(10,12,14,.5); font-size: 13px; font-weight: 600; color: var(--dim); transition: color .3s, border-color .3s; }
+.tog i { position: relative; width: 28px; height: 16px; border-radius: 999px; background: rgba(255,255,255,.14); transition: background .3s; }
+.tog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9aa1a7; transition: transform .3s var(--ease), background .3s; }
+.tog[aria-pressed="true"] { color: var(--ink); border-color: rgba(0,215,196,.45); }
+.tog[aria-pressed="true"] i { background: rgba(0,215,196,.35); }
+.tog[aria-pressed="true"] i::after { transform: translateX(12px); background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.toggles-sm .tog { padding: 5px 11px 5px 6px; font-size: 12px; gap: 7px; }
+.toggles-sm .tog i { width: 22px; height: 13px; } .toggles-sm .tog i::after { width: 9px; height: 9px; }
+.toggles-sm .tog[aria-pressed="true"] i::after { transform: translateX(9px); }
+
+/* the page's scroll position is the lap: the browser must never nudge it */
+html, body { overflow-anchor: none; }

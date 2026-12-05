@@ -15,7 +15,8 @@
   <link rel="preload" href="assets/manrope-regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/manrope-semibold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/3d/w13.glb" as="fetch" crossorigin>
-  <link rel="stylesheet" href="assets/f1/site.css?v=b7cfef90f2">
+  <script>if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; if (location.hash) history.replaceState(null, '', location.pathname + location.search); addEventListener('load', () => scrollTo(0, 0));</script>
+  <link rel="stylesheet" href="assets/f1/site.css?v=442953a8ea">
 </head>
 <body class="gated">
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -30,8 +31,11 @@
       </div>
       <p class="gate-status" id="gate-status" aria-live="polite">Warming the tyres <b id="gate-pct">0</b>%</p>
       <div class="gate-actions" id="gate-actions" hidden>
-        <button type="button" class="btn btn-solid" data-enter="sound">Enter with engine sound</button>
-        <button type="button" class="btn" data-enter="muted">Enter muted</button>
+        <div class="toggles" role="group" aria-label="Sound">
+          <button type="button" class="tog" data-tog="engine" aria-pressed="true"><i></i>Engine sound</button>
+          <button type="button" class="tog" data-tog="music" aria-pressed="true"><i></i>Music</button>
+        </div>
+        <button type="button" class="btn btn-solid" data-enter>Enter the lap</button>
       </div>
       <p class="gate-hint">Best with headphones · <a href="classic.html">Classic portfolio</a></p>
     </div>
@@ -41,7 +45,7 @@
   <header class="hud hud-top">
     <a class="who" href="#c0" data-go="0"><img src="assets/riyaan-avatar.png" alt="" width="32" height="32"><span>Riyaan Sheth</span></a>
     <div class="counter" aria-hidden="true"><b id="ch-now">00</b><i>/</i><span>06</span></div>
-    <button type="button" class="sound" id="sound" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Sound <em>off</em></button>
+    <div class="toggles toggles-sm" role="group" aria-label="Sound"><button type="button" class="tog" data-tog="engine" aria-pressed="true"><i></i>Engine</button><button type="button" class="tog" data-tog="music" aria-pressed="true"><i></i>Music</button></div>
   </header>
 
   <nav class="index" aria-label="Chapters">
@@ -89,14 +93,14 @@
     <section class="ch ch-proj" id="c2" data-ch="2">
       <p class="label"><b>02</b><i></i>The work · for real clients</p>
       <h2 class="big">From idea <br>to everyday.</h2>
-      <div class="proj-bar"><p class="proj-count"><b class="proj-num">01</b> / 06</p><div class="proj-nav" role="tablist" aria-label="Projects"><button type="button">AI Lead Generation Platform</button><button type="button">Larry</button><button type="button">Postify</button><button type="button">Google Review AI Bot</button><button type="button">Payment Reconciliation</button><button type="button">Rufus</button></div></div>
+      <div class="proj-bar"><button type="button" class="proj-prev" aria-label="Previous project">←</button><p class="proj-count"><b class="proj-num">01</b> / 06</p><button type="button" class="proj-next" aria-label="Next project">→</button></div>
       <ol class="proj">
-        <li><small>AI agents · Outreach</small><h3>AI Lead Generation Platform</h3><p>From discovering leads to starting conversations: scraping, enrichment, AI qualification, then email and WhatsApp outreach from one CRM.</p><span class="tags">Laravel · Claude API · MySQL · WhatsApp</span></li>
-        <li><small>AI product · Consulting</small><h3>Larry</h3><p>An AI business consultant. The owner talks, and Larry maps how the business really runs: people, money, processes.</p><span class="tags">Next.js · Claude · Voice · Vercel</span></li>
-        <li><small>Social media · Live at DIZRUPT</small><h3>Postify</h3><p>DIZRUPT's self-hosted scheduler. Plan, approve, publish and report on every client's posts from one calendar.</p><span class="tags">TypeScript · Self-hosted · Postiz fork</span></li>
-        <li><small>Agents · Hospitality</small><h3>Google Review AI Bot</h3><p>Reads a hotel's new reviews, drafts replies in its voice, and publishes with one tap.</p><span class="tags">Python · Claude API · Telegram · Webhooks</span></li>
-        <li><small>Backend · Finance ops</small><h3>Payment Reconciliation</h3><p>Matches settlements, applies each client's fees and brings every discrepancy into focus.</p><span class="tags">Python · MySQL · Rules engine · Railway</span></li>
-        <li><small>AI assistant · Safety first</small><h3>Rufus</h3><p>A supervised executive assistant: calendar, reminders, monitoring. It prepares purchases but a human always pays.</p><span class="tags">TypeScript · Voice · Tool use</span></li>
+        <li><small>AI agents · Outreach</small><h3>AI Lead Generation Platform</h3><p>Finds leads, qualifies them with AI, and opens the conversation on email and WhatsApp.</p><span class="tags">Laravel · Claude API · MySQL · WhatsApp</span></li>
+        <li><small>AI product · Consulting</small><h3>Larry</h3><p>An AI consultant that maps how a business really runs, just by talking to its owner.</p><span class="tags">Next.js · Claude · Voice · Vercel</span></li>
+        <li><small>Social media · Live at DIZRUPT</small><h3>Postify</h3><p>DIZRUPT's scheduler: every client's posts planned, approved and published from one calendar.</p><span class="tags">TypeScript · Self-hosted · Postiz fork</span></li>
+        <li><small>Agents · Hospitality</small><h3>Google Review AI Bot</h3><p>Drafts a reply to every new Google review in the hotel's voice. One tap to publish.</p><span class="tags">Python · Claude API · Telegram · Webhooks</span></li>
+        <li><small>Backend · Finance ops</small><h3>Payment Reconciliation</h3><p>Matches every settlement, applies client fees and flags each discrepancy.</p><span class="tags">Python · MySQL · Rules engine · Railway</span></li>
+        <li><small>AI assistant · Safety first</small><h3>Rufus</h3><p>An executive assistant that plans and prepares, while a human approves every payment.</p><span class="tags">TypeScript · Voice · Tool use</span></li>
       </ol>
     </section>
 
@@ -125,14 +129,14 @@
     <section class="ch ch-proj" id="c5" data-ch="5">
       <p class="label"><b>05</b><i></i>Garage builds · my own</p>
       <h2 class="big">Built for fun. <br>Built properly.</h2>
-      <div class="proj-bar"><p class="proj-count"><b class="proj-num">01</b> / 06</p><div class="proj-nav" role="tablist" aria-label="Projects"><button type="button">OverdriveGP</button><button type="button">Lectern</button><button type="button">Islet</button><button type="button">Deepslate</button><button type="button">Doomly</button><button type="button">Hexmind</button></div></div>
+      <div class="proj-bar"><button type="button" class="proj-prev" aria-label="Previous project">←</button><p class="proj-count"><b class="proj-num">01</b> / 06</p><button type="button" class="proj-next" aria-label="Next project">→</button></div>
       <ol class="proj">
-        <li><div><small>macOS game · Swift</small><h3>OverdriveGP</h3><p>A full 3D Formula 1 racing game for the Mac. Real engine recordings, race weekends, replays and clip export.</p><span class="tags">Swift · SceneKit · Metal · Private</span></div></li>
-        <li><div><small>macOS app · Algorithms</small><h3>Lectern</h3><p>Screen time and study planner. A Java backend with hand-written algorithms fits your tasks into your best focus hours.</p><span class="tags">Swift · Java · Private</span></div></li>
-        <li><div><small>macOS app · Notch</small><h3>Islet</h3><p>A Dynamic Island for the Mac notch. Music, timers and more in about 14 MB of memory and no CPU when idle.</p><span class="tags">Swift · AppKit · Core Animation · Private</span></div></li>
-        <li><a href="https://github.com/riyaansheth/deepslate-ide" target="_blank" rel="noopener"><small>macOS app · AI coding</small><h3>Deepslate ↗</h3><p>A native coding agent for when your Claude or ChatGPT plan runs out. Paste a key and carry on the session.</p><span class="tags">Swift · LLM APIs · Open source</span></a></li>
-        <li><a href="https://github.com/riyaansheth/Doomly" target="_blank" rel="noopener"><small>Web app · Study</small><h3>Doomly ↗</h3><p>Doomscroll your syllabus. Upload course PDFs, get an endless feed of cards ranked by what you're weakest at.</p><span class="tags">TypeScript · Supabase · LLMs · Open source</span></a></li>
-        <li><div><small>Web game · 3D</small><h3>Hexmind</h3><p>Twenty quick brain games with a 3D hero, daily puzzles, streaks, accounts and leaderboards.</p><span class="tags">React · Three.js · Netlify · Private</span></div></li>
+        <li><div><small>macOS game · Swift</small><h3>OverdriveGP</h3><p>A full 3D Formula 1 racing game for the Mac, with real engine sound and replays.</p><span class="tags">Swift · SceneKit · Metal · Private</span></div></li>
+        <li><div><small>macOS app · Algorithms</small><h3>Lectern</h3><p>Screen time and study planner that fits tasks into your best focus hours.</p><span class="tags">Swift · Java · Private</span></div></li>
+        <li><div><small>macOS app · Notch</small><h3>Islet</h3><p>A Dynamic Island for the Mac notch in about 14 MB of memory.</p><span class="tags">Swift · AppKit · Core Animation · Private</span></div></li>
+        <li><a href="https://github.com/riyaansheth/deepslate-ide" target="_blank" rel="noopener"><small>macOS app · AI coding</small><h3>Deepslate ↗</h3><p>A native coding agent for when your Claude or ChatGPT plan runs out.</p><span class="tags">Swift · LLM APIs · Open source</span></a></li>
+        <li><a href="https://github.com/riyaansheth/Doomly" target="_blank" rel="noopener"><small>Web app · Study</small><h3>Doomly ↗</h3><p>Doomscroll your syllabus: course PDFs turned into an endless study feed.</p><span class="tags">TypeScript · Supabase · LLMs · Open source</span></a></li>
+        <li><div><small>Web game · 3D</small><h3>Hexmind</h3><p>Twenty quick brain games with daily puzzles, streaks and leaderboards.</p><span class="tags">React · Three.js · Netlify · Private</span></div></li>
       </ol>
       <a class="btn" href="https://github.com/riyaansheth" target="_blank" rel="noopener">80+ repos on GitHub ↗</a>
     </section>
@@ -150,12 +154,13 @@
         <li><a href="assets/riyaan-sheth-resume.pdf" target="_blank" rel="noopener">Resume ↗</a></li>
       </ul>
       <p class="fine">© 2026 Riyaan Sheth · 3D car: “F1 Mercedes W13 Concept” by <a href="https://sketchfab.com/nickbroad" target="_blank" rel="noopener">Nick Broad</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Engine sound: Brawn-Mercedes BGP 001 at Goodwood, recorded by Edvvc (<a href="https://commons.wikimedia.org/wiki/File:Brawn-Mercedes_BGP_001_(2009).ogg" target="_blank" rel="noopener">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>), looped. Fan design, not affiliated with Mercedes or Formula 1.</p>
+      <p class="free-hint"><span></span>Keep scrolling to keep driving. The circuit never ends. <b id="lapn"></b></p>
       <button type="button" class="again" data-go="0">Begin again ↑</button>
     </section>
   </main>
 
   <div id="track" class="track" aria-hidden="true"></div>
   <noscript><p class="noscript">This lap needs JavaScript. <a href="classic.html">Open the classic portfolio</a>.</p></noscript>
-  <script type="module" src="assets/f1/app.js?v=b7cfef90f2"></script>
+  <script type="module" src="assets/f1/app.js?v=442953a8ea"></script>
 </body>
 </html>

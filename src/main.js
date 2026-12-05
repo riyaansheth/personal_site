@@ -11,12 +11,20 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CHAPTERS = 7;
+// The work (2) and Garage builds (5) get more road and more scroll, so the projects are spread out.
+const WEIGHT = [1, 1, 2.6, 1, 1, 2.6, 1];
+const CUM = WEIGHT.reduce((a, w) => (a.push(a[a.length - 1] + w), a), [0]);
 const NAMES = ['Lights out', 'Driver profile', 'The work', 'Telemetry', 'The season', 'Garage builds', 'Pit radio'];
 const TEAL = new THREE.Color('#00d7c4');
 const RED = new THREE.Color('#ff2a2a');
 const mobile = matchMedia('(max-width: 820px)').matches || /Mobi|Android/i.test(navigator.userAgent);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
+// Every visit starts at the start: the browser must not put the page back where it was before a reload.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+scrollTo(0, 0);
+addEventListener('pageshow', () => scrollTo(0, 0));
 
 // ---------------------------------------------------------------- renderer, scene
 const canvas = $('#scene');
@@ -24,7 +32,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 0.85;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -43,7 +51,7 @@ key.position.set(-30, 40, 20);
 scene.add(key);
 const rimTeal = new THREE.PointLight(TEAL, 14, 14, 2);
 const rimRed = new THREE.PointLight(RED, 9, 12, 2);
-const top = new THREE.SpotLight('#ffffff', 22, 30, 0.32, 0.8, 2);
+const top = new THREE.SpotLight('#ffffff', 9, 30, 0.3, 0.85, 2);
 scene.add(rimTeal, rimRed, top, top.target);
 
 // ---------------------------------------------------------------- the circuit
@@ -96,7 +104,7 @@ const asphalt = canvasTex(512, 512, (x, w, h) => {
   x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(w * 0.36, 0, w * 0.28, h);          // the rubbered racing line
 }, true);
 asphalt.repeat.set(1, 1);
-ribbon(0, 13, new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.55, metalness: 0.1, envMapIntensity: 0.6 }), 0, 13);
+ribbon(0, 13, new THREE.MeshStandardMaterial({ map: asphalt, color: '#7d8287', roughness: 0.82, metalness: 0.05, envMapIntensity: 0.22 }), 0, 13);
 const kerbTex = canvasTex(64, 128, (x, w, h) => { x.fillStyle = '#e8e8e8'; x.fillRect(0, 0, w, h); x.fillStyle = '#d4141c'; x.fillRect(0, 0, w, h / 2); }, true);
 const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.5 });
 ribbon(-7.1, 1.2, kerbMat, 0.02, 2.4);
@@ -151,7 +159,7 @@ scene.add(dust);
 
 // ---------------------------------------------------------------- set dressing per chapter
 // Where on the lap each chapter sits: its middle is where the car slows and the camera settles.
-const chapterAt = (i) => (i + 0.5) / CHAPTERS * 0.94 + 0.01;
+const chapterAt = (i) => lapAt((i + 0.5) / CHAPTERS);
 const frameAt = (u) => {
   const p = path.getPointAt(((u % 1) + 1) % 1), t = path.getTangentAt(((u % 1) + 1) % 1);
   const side = new THREE.Vector3().crossVectors(t, new THREE.Vector3(0, 1, 0)).normalize();
@@ -159,7 +167,7 @@ const frameAt = (u) => {
 };
 // Project boards: big LED billboards. Sharp canvas art, a neon frame in the project's colour that blooms, a light sweep
 // and a live equaliser, and a pool of the same colour on the ground below.
-function billboardArt(num, title, sub, tags, accent) {
+function billboardArt(num, title, sub, tags, accent, desc = '') {
   const w = 2048, h = 1024;
   return canvasTex(w, h, (x) => {
     const bg = x.createLinearGradient(0, 0, w, h);
@@ -175,15 +183,22 @@ function billboardArt(num, title, sub, tags, accent) {
     x.fillStyle = accent; x.fillRect(110, 120, 120, 14);
     x.font = '700 56px Manrope, sans-serif'; x.fillStyle = accent; x.fillText(sub.toUpperCase(), 260, 150);
     // the title, as big as it fits
-    let size = 230; x.font = `800 ${size}px Manrope, sans-serif`;
+    let size = desc ? 170 : 230; x.font = `800 ${size}px Manrope, sans-serif`;
     const lines = (t) => { const out = []; let line = ''; for (const wd of t.split(' ')) { const tryL = line ? line + ' ' + wd : wd; if (x.measureText(tryL).width > w - 260 && line) { out.push(line); line = wd; } else line = tryL; } out.push(line); return out; };
     let L = lines(title);
     while ((L.length > 2 || L.some((l) => x.measureText(l).width > w - 220)) && size > 110) { size -= 10; x.font = `800 ${size}px Manrope, sans-serif`; L = lines(title); }
     x.fillStyle = '#ffffff'; x.shadowColor = accent; x.shadowBlur = 40;
     L.forEach((l, k) => x.fillText(l, 106, 220 + size * (k + 1) * .98));
     x.shadowBlur = 0;
-    x.font = '600 52px Manrope, sans-serif'; x.fillStyle = 'rgba(255,255,255,.78)';
-    x.fillText(tags, 110, 220 + size * L.length * .98 + 110);
+    let y = 220 + size * L.length * .98;
+    if (desc) {                                   // the project's details, on the board itself
+      x.font = '500 62px Manrope, sans-serif'; x.fillStyle = 'rgba(255,255,255,.9)';
+      let line = ''; y += 100;
+      for (const wd of desc.split(' ')) { const tryL = line ? line + ' ' + wd : wd; if (x.measureText(tryL).width > w - 240) { x.fillText(line, 110, y); line = wd; y += 78; } else line = tryL; }
+      x.fillText(line, 110, y);
+    }
+    x.font = '700 50px Manrope, sans-serif'; x.fillStyle = accent;
+    x.fillText(tags.toUpperCase(), 110, y + (desc ? 100 : 110));
     // LED dot mesh over the whole face
     x.fillStyle = 'rgba(0,0,0,.28)';
     for (let yy = 0; yy < h; yy += 8) x.fillRect(0, yy, w, 3);
@@ -191,12 +206,12 @@ function billboardArt(num, title, sub, tags, accent) {
 }
 const boardMats = [];
 function board(u, sideOff, num, title, sub, tags, accent, opts = {}) {
-  const { height = 8.5, scale = 1.6, faceAhead = false } = opts;
+  const { height = 8.5, scale = 1.6, faceAhead = false, desc = '' } = opts;
   const { p, t, side } = frameAt(u);
   const W = 10 * scale, H = 5 * scale;
   const g = new THREE.Group();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uSeed: { value: Math.random() * 10 } },
+    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent, desc) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uSeed: { value: Math.random() * 10 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
     fragmentShader: `uniform sampler2D map; uniform float uTime, uSeed; uniform vec3 uAccent; varying vec2 vUv;
       void main(){
@@ -260,79 +275,49 @@ const lightsOn = [];
 // straight through each one, and while a project is in view its details show on the page.
 const GATE_F = (k, n) => 0.1 + k * (0.78 / (n - 1));          // where in its chapter each gate stands (0..1)
 const gates = [];
-function projectGate(ch, k, n, num, title, sub, tags, accent) {
+// One LED billboard per project, all on the right of the road, each with the project's details on it.
+const PROJ_BLUE = '#2bb8ff';
+function projectBoard(ch, k, n, num, title, sub, tags, desc) {
   const u = lapAt((ch + GATE_F(k, n)) / CHAPTERS);
-  const { p, t } = frameAt(u);
-  const W = 15, H = 7.5;
-  const g = new THREE.Group();
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: billboardArt(num, title, sub, tags, accent) }, uTime: { value: 0 }, uAccent: { value: new THREE.Color(accent) }, uHit: { value: 0 }, uLive: { value: 0 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D map; uniform float uTime, uHit, uLive; uniform vec3 uAccent; varying vec2 vUv; varying vec3 vW;
-      void main(){
-        vec3 art = texture2D(map, vUv).rgb;
-        art = max(art - vec3(.16), 0.) * 1.35;     // keep the lettering, drop the tinted backdrop: a hologram, not a wall
-        // glowing edges, fading inward
-        vec2 e = min(vUv, 1. - vUv) * vec2(15., 7.5);
-        float edge = smoothstep(.35, 0., min(e.x, e.y));
-        // holographic scan lines drifting upward, a light sweep, a shimmer
-        float scan = .75 + .25 * sin((vUv.y * 140. - uTime * 6.));
-        float sweep = smoothstep(.08, 0., abs(fract(vUv.y - uTime * .25) - .5) - .42);
-        vec3 c = art * (.55 + .45 * uLive) * scan + uAccent * (edge * 1.6 + sweep * .12);
-        // the car breaking through: a bright ripple from the middle
-        float d = distance(vUv * vec2(2., 1.), vec2(1., .25));
-        c += uAccent * uHit * (smoothstep(.12, 0., abs(d - (1. - uHit) * 1.4)) * 2. + .35);
-        // never fill the screen when the camera itself goes through
-        float near = smoothstep(4., 15., distance(cameraPosition, vW));
-        float a = clamp(.1 + .45 * uLive + edge * (.5 + .5 * uLive) + uHit * .5, 0., 1.) * near;
-        gl_FragColor = vec4(c * a, a); }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending,
-  });
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
-  panel.position.y = H / 2 + .05; g.add(panel);
-  const neon = new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.5), toneMapped: false });
-  for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.16, H + .3, .16), neon); post.position.set(sx * (W / 2 + .1), H / 2, 0); g.add(post); }
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, 7), new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(accent), transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  pool.rotation.x = -Math.PI / 2; pool.position.y = .05; g.add(pool);
-  g.position.copy(p);
-  g.lookAt(p.clone().sub(t));                 // faces the car coming towards it
-  scene.add(g);
-  gates.push({ ch, k, u, mat });
+  board(u, 13.5, num, title, sub, tags, PROJ_BLUE, { desc, scale: 1.7, height: 8.8 });
 }
 [
-  ['01', 'AI Lead Generation Platform', 'The work · AI agents', 'Laravel · Claude API · WhatsApp', '#00d7c4'],
-  ['02', 'Larry', 'The work · AI consultant', 'Next.js · Claude · Voice', '#ff3b5c'],
-  ['03', 'Postify', 'The work · live at DIZRUPT', 'Self-hosted social scheduler', '#ffb81c'],
-  ['04', 'Google Review AI Bot', 'The work · hospitality', 'Python · Claude API · Telegram', '#19c75a'],
-  ['05', 'Payment Reconciliation', 'The work · finance ops', 'Python · MySQL · Rules engine', '#4da3ff'],
-  ['06', 'Rufus', 'The work · AI assistant', 'TypeScript · Voice · Tool use', '#a24dff'],
-].forEach((d, k, all) => projectGate(2, k, all.length, ...d));
+  ['01', 'AI Lead Generation Platform', 'The work · AI agents', 'Laravel · Claude API · MySQL · WhatsApp', 'Finds leads, qualifies them with AI, and opens the conversation on email and WhatsApp.'],
+  ['02', 'Larry', 'The work · AI consultant', 'Next.js · Claude · Voice · Vercel', 'An AI consultant that maps how a business really runs, just by talking to its owner.'],
+  ['03', 'Postify', 'The work · live at DIZRUPT', 'TypeScript · Self-hosted · Postiz fork', "DIZRUPT's scheduler: every client's posts planned, approved and published from one calendar."],
+  ['04', 'Google Review AI Bot', 'The work · hospitality', 'Python · Claude API · Telegram · Webhooks', "Drafts a reply to every new Google review in the hotel's voice. One tap to publish."],
+  ['05', 'Payment Reconciliation', 'The work · finance ops', 'Python · MySQL · Rules engine · Railway', 'Matches every settlement, applies client fees and flags each discrepancy.'],
+  ['06', 'Rufus', 'The work · AI assistant', 'TypeScript · Voice · Tool use', 'An executive assistant that plans and prepares, while a human approves every payment.'],
+].forEach((d, k, all) => projectBoard(2, k, all.length, ...d));
+[
+  ['G1', 'OverdriveGP', 'Garage · macOS racing game', 'Swift · SceneKit · Metal', 'A full 3D Formula 1 racing game for the Mac, with real engine sound and replays.'],
+  ['G2', 'Lectern', 'Garage · study + screen time', 'Swift · Java algorithms', 'Screen time and study planner that fits tasks into your best focus hours.'],
+  ['G3', 'Islet', 'Garage · Dynamic Island for Mac', 'Swift · AppKit · Core Animation', 'A Dynamic Island for the Mac notch in about 14 MB of memory.'],
+  ['G4', 'Deepslate', 'Garage · AI coding agent', 'Swift · LLM APIs · open source', 'A native coding agent for when your Claude or ChatGPT plan runs out.'],
+  ['G5', 'Doomly', 'Garage · study feed', 'TypeScript · Supabase · LLMs', 'Doomscroll your syllabus: course PDFs turned into an endless study feed.'],
+  ['G6', 'Hexmind', 'Garage · 3D brain games', 'React · Three.js · Netlify', 'Twenty quick brain games with daily puzzles, streaks and leaderboards.'],
+].forEach((d, k, all) => projectBoard(5, k, all.length, ...d));
+// 03 Telemetry: sector strips in sector colours. 04 The season: internship billboards, all on the right.
 const arches = [];
 ['#a24dff', '#19c75a', '#f4d300'].forEach((c, k) => {
   const { p, t } = frameAt(chapterAt(3) - 0.014 + k * 0.012);
   const arch = new THREE.Mesh(new THREE.PlaneGeometry(14, .5), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, opacity: .85 }));
-  arch.rotation.x = -Math.PI / 2; arch.rotation.z = Math.atan2(t.x, t.z) + Math.PI / 2;
+  arch.geometry.rotateX(-Math.PI / 2); arch.rotation.y = Math.atan2(t.x, t.z);
   arch.position.copy(p).setY(.04); scene.add(arch); arches.push(arch);
 });
-board(chapterAt(4) - 0.012, -12, 'P1', 'DIZRUPT', 'P1 · AI & Automation', '2026 · three tools in production', '#00d7c4', { scale: 1.3, height: 7.5 });
-board(chapterAt(4) + 0.002, 12, 'P2', 'Atlas SkillTech', 'P2 · Robotics instructor', '2025 · Arduino · C++', '#c3c9cf', { scale: 1.3, height: 7.5 });
-board(chapterAt(4) + 0.016, -12, 'P3', 'Farz AI · VIDVATTA', 'P3–P4 · Cloud · SEO', '2024 · AWS · Azure · Analytics', '#c3c9cf', { scale: 1.3, height: 7.5 });
-// 05 Garage builds: the camera sits ahead of the car looking back, so these face forward and line the road behind it.
-[
-  ['G1', 'OverdriveGP', 'Garage · macOS racing game', 'Swift · SceneKit · Metal', '#ff2a2a'],
-  ['G2', 'Lectern', 'Garage · study + screen time', 'Swift · Java algorithms', '#00d7c4'],
-  ['G3', 'Islet', 'Garage · Dynamic Island for Mac', 'Swift · Core Animation', '#a24dff'],
-  ['G4', 'Deepslate', 'Garage · AI coding agent', 'Swift · LLM APIs · open source', '#ffb81c'],
-  ['G5', 'Doomly', 'Garage · study feed', 'TypeScript · Supabase · LLMs', '#ff3b5c'],
-  ['G6', 'Hexmind', 'Garage · 3D brain games', 'React · Three.js · Netlify', '#19c75a'],
-].forEach((d, k, all) => projectGate(5, k, all.length, ...d));
+board(chapterAt(4) - 0.014, 13, 'P1', 'DIZRUPT', 'P1 · AI & Automation', '2026 · three tools in production', '#00d7c4', { scale: 1.3, height: 7.5 });
+board(chapterAt(4) + 0.002, 13, 'P2', 'Atlas SkillTech', 'P2 · Robotics instructor', '2025 · Arduino · C++', '#c3c9cf', { scale: 1.3, height: 7.5 });
+board(chapterAt(4) + 0.018, 13, 'P3', 'Farz AI · VIDVATTA', 'P3–P4 · Cloud · SEO', '2024 · AWS · Azure · Analytics', '#c3c9cf', { scale: 1.3, height: 7.5 });
 // The finish: a chequered line and the pit wall's lamp.
 {
   const { p, t, side } = frameAt(chapterAt(6) + 0.01);
-  const cheq = canvasTex(256, 32, (x, w, h) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#eee'; x.fillRect(i * 16, j * 16, 16, 16); } });
-  const fin = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.6), new THREE.MeshStandardMaterial({ map: cheq, roughness: .6 }));
-  fin.rotation.x = -Math.PI / 2; fin.position.copy(p).setY(.03);
-  fin.rotation.z = -Math.atan2(t.x, t.z) + Math.PI / 2;
+  // 16 × 2 squares, crisp (no smoothing), matte so it reads as paint rather than glowing
+  const cheq = canvasTex(512, 64, (x) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#0d0e0f' : '#c9cccf'; x.fillRect(i * 32, j * 32, 32, 32); } });
+  cheq.magFilter = THREE.NearestFilter; cheq.anisotropy = 8;
+  const geo = new THREE.PlaneGeometry(12.4, 1.55); geo.rotateX(-Math.PI / 2);   // flat: width across the road, depth along it
+  const fin = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: cheq, roughness: .9, metalness: 0, envMapIntensity: .15, polygonOffset: true, polygonOffsetFactor: -2 }));
+  fin.position.copy(p).setY(.025);
+  fin.rotation.y = Math.atan2(t.x, t.z);                                        // its depth follows the track
   scene.add(fin);
 }
 // Floodlights along the lap: tall posts with a soft beam.
@@ -368,7 +353,7 @@ new GLTFLoader().load('assets/3d/w13.glb', (gltf) => {
   m.scale.setScalar(s);
   m.position.set(-mid.x * s, -box.min.y * s, -mid.z * s);
   if (size.x > size.z) m.rotation.y = Math.PI / 2;      // long side along z
-  m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 1.1; } } });
+  m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 0.85; } } });
   car.add(m);
   // Wheels: tyre, rim, hub and nuts of each corner turn together about the axle (inner uprights stay still).
   car.updateMatrixWorld(true);
@@ -461,7 +446,7 @@ async function prewarm() {
 // ---------------------------------------------------------------- post: bloom, then lens (aberration, vignette)
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), mobile ? .45 : .55, .5, .9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), mobile ? .38 : .42, .45, .97);
 composer.addPass(bloom);
 const lens = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uAb: { value: .0016 }, uTime: { value: 0 }, uSpeed: { value: 0 } },
@@ -490,12 +475,12 @@ let target = 0, prog = 0, vel = 0;
 let maxS = 0;
 const maxScroll = () => maxS || (maxS = Math.max(1, trackEl.offsetHeight - innerHeight));
 new ResizeObserver(() => { maxS = 0; }).observe(trackEl);   // re-measured only when the layout really changes
-addEventListener('scroll', () => { target = Math.min(1, Math.max(0, scrollY / maxScroll())); }, { passive: true });
+addEventListener('scroll', () => { target = scrollToProg(Math.min(1, Math.max(0, scrollY / maxScroll()))); }, { passive: true });
 // Jump to a chapter: our own glide (the browser's smooth scroll overshoots on a page this long).
 let glide = 0;
 function go(i) { goTo(i === 0 ? 0 : (i + 0.5) / CHAPTERS); }
 function goTo(frac) {
-  const to = maxScroll() * frac, from = scrollY, t0 = performance.now(), dur = reduced ? 0 : Math.min(1800, 500 + Math.abs(to - from) * 0.08);
+  const to = maxScroll() * progToScroll(frac), from = scrollY, t0 = performance.now(), dur = reduced ? 0 : Math.min(1800, 500 + Math.abs(to - from) * 0.08);
   const id = ++glide;
   const step = (now) => {
     if (id !== glide) return;
@@ -513,13 +498,23 @@ document.querySelectorAll('[data-go]').forEach((a) => a.addEventListener('click'
 function lapAt(p) {
   const x = p * CHAPTERS, i = Math.min(CHAPTERS - 1, Math.floor(x)), f = x - i;
   const eased = f + 0.62 * Math.sin(2 * Math.PI * f) / (2 * Math.PI);
-  return (i + eased) / CHAPTERS * 0.94 + 0.01;
+  return (CUM[i] + WEIGHT[i] * eased) / CUM[CHAPTERS] * 0.94 + 0.01;
+}
+// Chapter p (0..1, equal per chapter) ⇄ page scroll (0..1, longer for the project chapters).
+function scrollToProg(sf) {
+  const x = sf * CUM[CHAPTERS]; let i = 0;
+  while (i < CHAPTERS - 1 && x > CUM[i + 1]) i++;
+  return Math.min(1, (i + Math.min(1, (x - CUM[i]) / WEIGHT[i])) / CHAPTERS);
+}
+function progToScroll(p) {
+  const x = p * CHAPTERS, i = Math.min(CHAPTERS - 1, Math.floor(x));
+  return (CUM[i] + WEIGHT[i] * (x - i)) / CUM[CHAPTERS];
 }
 // Camera per chapter, in the car's own frame: x right, y up, z behind. [eye, look]
 const RIGS = [
   [[3.4, .85, -6.2], [0, .55, .4], 30],       // 00 front three-quarter, low
   [[10.5, 1.7, 1.2], [0, .6, .2], 30],        // 01 alongside
-  [[0, 3.2, 9.5], [0, .9, -7], 38],           // 02 chase, boards passing
+  [[0, 2.1, 8.2], [0, .85, -4], 36],          // 02 chase, through the gates
   [[0, 17, 3], [0, 0, -3], 40],               // 03 from above, sector arches
   [[-4.2, .9, 8.4], [0, .55, -2], 34],        // 04 low behind the rear wheel
   [[-2.6, 2.6, 9], [0, .8, -8], 36],          // 05 chase from the inside, through the gates
@@ -542,8 +537,11 @@ let shown = -1;
 const projSets = {};
 for (const ch of [2, 5]) {
   const sec = document.querySelector(`#c${ch}`);
-  projSets[ch] = { items: [...sec.querySelectorAll('.proj > li')], tabs: [...sec.querySelectorAll('.proj-nav button')], num: sec.querySelector('.proj-num') };
-  projSets[ch].tabs.forEach((b, k) => b.addEventListener('click', () => goTo((ch + GATE_F(k, projSets[ch].items.length) - .09) / CHAPTERS)));
+  projSets[ch] = { items: [...sec.querySelectorAll('.proj > li')], tabs: [], num: sec.querySelector('.proj-num') };
+  const n = projSets[ch].items.length;
+  const jump = (dk) => { const k = Math.max(0, Math.min(n - 1, projShown[ch] + dk)); goTo((ch + GATE_F(k, n) - .09) / CHAPTERS); };
+  sec.querySelector('.proj-prev').addEventListener('click', () => jump(-1));
+  sec.querySelector('.proj-next').addEventListener('click', () => jump(1));
 }
 const projShown = { 2: -1, 5: -1 };
 function projects(p) {
@@ -623,7 +621,6 @@ function engineTick(speed, dt) {
   audio.full.src.playbackRate.setTargetAtTime(.94 + d * .12, t, .1);
   audio.out.gain.setTargetAtTime(audio.on ? .16 : 0, t, .25);
 }
-const soundBtn = $('#sound');
 // ---------------------------------------------------------------- background music
 // Starts as the page loads. Browsers only allow sound after the visitor's first click or key press, so if the
 // first attempt is refused it starts on that first touch (on this page, usually the start screen).
@@ -647,18 +644,24 @@ function startMusic() {
   else fadeMusic(.6);
 }
 startMusic();
-const firstTouch = (e) => { if (musicOn && music.paused && !(e.target.closest && e.target.closest('[data-enter=muted]'))) startMusic(); };
+const firstTouch = (e) => { if (musicOn && music.paused && !(e.target.closest && e.target.closest('[data-tog=music]'))) startMusic(); };
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, firstTouch, { capture: true });
 
-function setSound(on) {
-  engine(on);
+// Two switches, on the start screen and in the top bar: engine sound and music, each on or off.
+let engineOn = true;
+const togs = (kind) => document.querySelectorAll(`[data-tog=${kind}]`);
+function setEngine(on) {
+  engineOn = on;
+  if (entered) engine(on);                     // the engine starts with the lap
+  togs('engine').forEach((b) => b.setAttribute('aria-pressed', on));
+}
+function setMusic(on) {
   musicOn = on;
   if (on) startMusic(); else fadeMusic(0, .5);
-  soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  soundBtn.querySelector('em').textContent = on ? 'on' : 'off';
+  togs('music').forEach((b) => b.setAttribute('aria-pressed', on));
 }
-soundBtn.addEventListener('click', () => setSound(soundBtn.getAttribute('aria-pressed') !== 'true'));
-soundBtn.setAttribute('aria-pressed', 'true'); soundBtn.querySelector('em').textContent = 'on';   // the music is on from the start
+togs('engine').forEach((b) => b.addEventListener('click', () => setEngine(!engineOn)));
+togs('music').forEach((b) => b.addEventListener('click', () => setMusic(!musicOn)));
 
 // ---------------------------------------------------------------- gate: lights fill as the car loads, then go out
 const gateEl = $('#gate'), bulbs = [...document.querySelectorAll('.lights span')];
@@ -673,22 +676,34 @@ function gateTick(now) {
       lightsOut = true;
       $('#gate-status').textContent = 'Lights out';
       $('#gate-actions').hidden = false;
-      $('#gate-actions button').focus({ preventScroll: true });
+      $('[data-enter]').focus({ preventScroll: true });
     }
   }
 }
 document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => {
   entered = true;
-  setSound(b.dataset.enter === 'sound');
+  if (engineOn) engine(true);
+  if (musicOn && music.paused) startMusic();
   gateEl.classList.add('out');
   document.body.classList.remove('gated');
-  if (location.hash) { const n = +location.hash.replace('#c', ''); if (n >= 0 && n < CHAPTERS) setTimeout(() => go(n), 600); }
 }));
 
 // ---------------------------------------------------------------- loop
 let lastNow = performance.now();
 const eye = new THREE.Vector3(), look = new THREE.Vector3(), camLook = new THREE.Vector3();
 let lastLap = lapAt(0), smoothKmh = 0, lastLit = -1;
+// After Pit radio the circuit never ends: scrolling (or the arrow keys) past the bottom keeps the car lapping. Scroll back
+// up and the car finishes its lap and the page carries on as before.
+let freeDist = 0, freeVel = 0, freeK = 0, freeHome = 0, touchY = null;
+const atEnd = () => entered && scrollY >= maxScroll() - 4;
+const FREE_MAX = 95 / LEN;                         // top speed, laps per second (95 m/s)
+const throttle = (amt) => { freeVel = Math.min(FREE_MAX, freeVel + amt); freeHome = 0; };
+addEventListener('wheel', (e) => { if (atEnd() && e.deltaY > 0) throttle(e.deltaY * .00045 / LEN * 60); }, { passive: true });
+addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchmove', (e) => { const y = e.touches[0].clientY; if (atEnd() && touchY !== null && y < touchY) throttle((touchY - y) * .0009 / LEN * 60); touchY = y; }, { passive: true });
+const FREE_RIG = { eye: new THREE.Vector3(2.4, 1.7, 8.6), look: new THREE.Vector3(0, .75, -5), fov: 38 };
+const lapEl = document.getElementById('lapn');
+let lapShown = -1;
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpBack = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const RIM_T = new THREE.Vector3(-4, 2, -3), RIM_R = new THREE.Vector3(4, 1.5, 4), TOP_L = new THREE.Vector3(0, 14, 1);
 // Safety net for slower machines only: if frames run long for a couple of seconds, draw slightly fewer pixels.
@@ -716,7 +731,21 @@ function frame() {
   gateTick(now);
   // smooth scroll progress: the lap glides rather than jumps
   prog += (target - prog) * (reduced ? 1 : 1 - Math.pow(0.0009, dt));
-  const u = lapAt(prog);
+  // free driving past the end of the page
+  if (atEnd()) {
+    freeVel *= Math.exp(-dt * .35);
+  } else if (freeDist > 0) {                        // back up the page: finish the lap, then hand back to the scroll
+    if (!freeHome) freeHome = Math.ceil(freeDist);
+    freeVel = Math.max(freeVel, 70 / LEN);
+  } else freeVel = 0;
+  freeDist += freeVel * dt;
+  if (freeHome && freeDist >= freeHome) { freeDist -= freeHome; lastLap -= freeHome; freeHome = 0; freeVel = 0; freeDist = 0; }
+  freeK += ((freeDist > 0 && atEnd() ? 1 : 0) - freeK) * Math.min(1, dt * 1.5);
+  if (freeK < .001) freeK = 0;
+  document.body.classList.toggle('driving', freeK > .5);
+  const lapNow = freeDist > 0 && atEnd() ? 1 + Math.floor(freeDist + lapAt(1) - .01) : 0;
+  if (lapNow !== lapShown && lapEl) { lapShown = lapNow; lapEl.textContent = lapNow ? `Lap ${lapNow}` : ''; }
+  const u = lapAt(prog) + freeDist;
   const du = u - lastLap; lastLap = u;
   wheels.forEach((w) => { w.pivot.rotation.x -= du * LEN / w.r; });
   const ms = Math.abs(du) * LEN / Math.max(dt, 1e-3);           // metres per second along the lap
@@ -732,6 +761,7 @@ function frame() {
   car.rotateZ(THREE.MathUtils.clamp(turn * 4 * Math.min(smoothKmh / 200, 1), -.06, .06));
   // camera from the chapter's rig, in the car's frame
   const rig = rigAt(prog);
+  if (freeK) { rig.eye.lerp(FREE_RIG.eye, freeK); rig.look.lerp(FREE_RIG.look, freeK); rig.fov += (FREE_RIG.fov - rig.fov) * freeK; }
   const back = tmpBack.copy(t).multiplyScalar(-1);
   const toWorld = (v, out) => out.copy(p).addScaledVector(side, v.x).setY(out.y + v.y).addScaledVector(back, v.z);
   toWorld(rig.eye, eye); toWorld(rig.look, look);
@@ -764,7 +794,12 @@ function frame() {
     if (gt.prevD !== undefined && Math.sign(d) !== Math.sign(gt.prevD) && Math.abs(d) < .01) U.uHit.value = 1;   // the car just went through
     gt.prevD = d;
     U.uHit.value = Math.max(0, U.uHit.value - dt * 1.4);
-    U.uLive.value += ((gt.ch === shown && gt.k === projShown[gt.ch] ? 1 : 0) - U.uLive.value) * Math.min(1, dt * 6);
+    U.uLive.value += ((gt.ch === shown && gt.k === projShown[gt.ch] && !freeK ? 1 : 0) - U.uLive.value) * Math.min(1, dt * 4);
+    gt.g.visible = U.uLive.value > .005;
+    if (gt.g.visible) {
+      const dc = camera.position.distanceTo(gt.pos);
+      gt.titleMat.opacity = U.uLive.value * THREE.MathUtils.smoothstep(dc, 6, 16);
+    }
   }
   arches.forEach((a, i) => { a.material.opacity = .55 + .35 * Math.sin(now * .004 + i * 2); });
   dust.rotation.y = Math.sin(now * 0.00005) * 0.02;
@@ -782,12 +817,13 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
   bloom.resolution.set(innerWidth / 2, innerHeight / 2);
   maxS = 0; railH = railFill.parentElement.offsetHeight; hudLast.p = -1;
-  target = Math.min(1, Math.max(0, scrollY / maxScroll()));
+  target = scrollToProg(Math.min(1, Math.max(0, scrollY / maxScroll())));
 });
 // keyboard: arrow keys step through chapters
 addEventListener('keydown', (e) => {
   if (!entered || e.target.closest('a,button,input,textarea')) return;
   const i = Math.round(prog * CHAPTERS - 0.5);
+  if (atEnd() && ['ArrowDown', 'PageDown', ' ', 'w', 'W', 'ArrowRight'].includes(e.key)) { e.preventDefault(); throttle(9 / LEN); return; }
   if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(Math.min(CHAPTERS - 1, i + 1)); }
   if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(Math.max(0, i - 1)); }
 });
