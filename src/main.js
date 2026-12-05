@@ -353,44 +353,37 @@ function hud(p, speed) {
 }
 
 // ---------------------------------------------------------------- engine sound
-// The real recordings OverdriveGP's Mercedes plays (CC0, freesound.org/s/641155 and /s/41855): a low and a high loop,
-// sped up with the revs and crossfaded the way the game does it (Audio.swift updateSample).
-const LO_REF = 3600, HI_REF = 6200, REDLINE = 11800;
+// A real Formula 1 Mercedes: the Brawn-Mercedes BGP 001 V8 pulling away at Goodwood (recording by Edvvc, Wikimedia
+// Commons, CC BY-SA 3.0; the same file OverdriveGP keeps in sounds/sources). Two loops cut from it, idle and full throttle,
+// played at their own speed and blended by how fast you scroll. Only a touch of pitch, so it stays the real engine.
 let audio = null;
 async function engine(on) {
   if (on && !audio) {
     const ctx = new AudioContext();
     const out = ctx.createGain(); out.gain.value = 0;
-    const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 2000;
-    tone.connect(out); out.connect(ctx.destination);
-    audio = { ctx, out, tone, on: true, cutoff: 2000 };
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 4; comp.attack.value = .01; comp.release.value = .25;
+    comp.connect(out); out.connect(ctx.destination);
+    audio = { ctx, out, on: true, drive: 0 };
     const load = async (f) => ctx.decodeAudioData(await (await fetch(f)).arrayBuffer());
-    const [lo, hi] = await Promise.all([load('assets/audio/helix-lo-3600.wav'), load('assets/audio/helix-hi-6200.wav')]);
-    const loop = (buf) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g).connect(tone); src.start(); return { src, g }; };
-    audio.lo = loop(lo); audio.hi = loop(hi);
+    const [idle, full] = await Promise.all([load('assets/audio/merc-idle.wav'), load('assets/audio/merc-full.wav')]);
+    const loop = (buf) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g).connect(comp); src.start(); return { src, g }; };
+    audio.idle = loop(idle); audio.full = loop(full);
   }
   if (!audio) return;
   audio.on = on;
   if (on) audio.ctx.resume();
 }
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function engineTick(speed, accel) {
-  if (!audio || !audio.lo) return;
+function engineTick(speed, dt) {
+  if (!audio || !audio.idle) return;
   const t = audio.ctx.currentTime;
-  const moving = speed > 3, inGear = (speed % 42) / 42;
-  const rpm = moving ? 4200 + inGear * (REDLINE - 4200) : 3300;
-  const throttle = moving ? Math.min(1, 0.35 + Math.max(0, accel) * 0.04) : 0;
-  const a = LO_REF * 1.25, b = Math.max(HI_REF * 0.72, a * 1.3);
-  const wHi = smooth(a, b, rpm);
-  const level = audio.on ? (0.42 + 0.58 * throttle) * 0.55 : 0;
-  audio.lo.src.playbackRate.setTargetAtTime(Math.min(3, Math.max(0.5, rpm / LO_REF)), t, .04);
-  audio.hi.src.playbackRate.setTargetAtTime(Math.min(1.7, Math.max(0.45, rpm / HI_REF)), t, .04);
-  audio.lo.g.gain.setTargetAtTime(level * Math.sqrt(1 - wHi) * 0.9, t, .06);
-  audio.hi.g.gain.setTargetAtTime(level * Math.sqrt(wHi), t, .06);
-  const want = 900 + 3800 * throttle * (0.4 + 0.6 * Math.min(1, rpm / REDLINE));
-  audio.cutoff += (want - audio.cutoff) * 0.15;
-  audio.tone.frequency.setTargetAtTime(audio.cutoff, t, .05);
-  audio.out.gain.setTargetAtTime(audio.on ? 1 : 0, t, .2);
+  // how hard the engine is working: rises quickly when you scroll, falls back slowly like a lift off the throttle
+  const want = Math.min(1, speed / 160);
+  audio.drive += (want - audio.drive) * Math.min(1, dt * (want > audio.drive ? 5 : 1.6));
+  const d = audio.drive;
+  audio.idle.g.gain.setTargetAtTime(audio.on ? .55 * Math.cos(d * Math.PI / 2) : 0, t, .08);
+  audio.full.g.gain.setTargetAtTime(audio.on ? .9 * Math.sin(d * Math.PI / 2) : 0, t, .08);
+  audio.full.src.playbackRate.setTargetAtTime(.94 + d * .12, t, .1);
+  audio.out.gain.setTargetAtTime(audio.on ? .8 : 0, t, .25);
 }
 const soundBtn = $('#sound');
 function setSound(on) {
@@ -428,7 +421,7 @@ document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('cli
 // ---------------------------------------------------------------- loop
 let lastNow = performance.now();
 const eye = new THREE.Vector3(), look = new THREE.Vector3(), camLook = new THREE.Vector3();
-let lastLap = lapAt(0), smoothKmh = 0, lastKmh = 0;
+let lastLap = lapAt(0), smoothKmh = 0;
 function frame() {
   const now = performance.now(), dt = Math.min((now - lastNow) / 1000, 0.05); lastNow = now;
   gateTick(now);
@@ -479,7 +472,7 @@ function frame() {
   lens.uniforms.uSpeed.value = Math.min(smoothKmh / 300, 1) * .9;
   lens.uniforms.uTime.value = now / 1000;
   hud(prog, smoothKmh);
-  engineTick(smoothKmh, (smoothKmh - lastKmh) / Math.max(dt, 1e-3)); lastKmh = smoothKmh;
+  engineTick(smoothKmh, dt);
   composer.render(dt);
   requestAnimationFrame(frame);
 }
