@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Riyaan Sheth is an AI automation and full-stack developer in Mumbai, building useful AI products, autonomous agents, and dependable software.">
-  <meta name="theme-color" content="#f8f9fc">
+  <meta name="theme-color" content="#101012">
   <meta name="author" content="Riyaan Sheth">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Riyaan Sheth | AI Automation & Full-Stack Developer">
@@ -20,9 +20,13 @@
   <link rel="preload" href="assets/manrope-regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/manrope-extrabold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
-  <script>try{var t=localStorage.getItem("theme")||"light";document.documentElement.dataset.theme=t;if(t==="dark")document.querySelector('meta[name=theme-color]').content="#0f141b"}catch(e){}</script>
+  <link rel="stylesheet" href="assets/portfolio.css">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("rs-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
   <script src="assets/icons.js" defer></script>
   <script src="assets/site.js" defer></script>
+  <script src="assets/three.min.js" defer></script>
+  <script src="assets/SVGLoader.js" defer></script>
+  <script src="assets/mark.js" defer></script>
   <title>Riyaan Sheth | AI Automation & Full-Stack Developer</title>
 </head>
 <body>
@@ -51,21 +55,25 @@
 
   <main id="main">
     <section class="hero" id="home" aria-labelledby="hero-title">
-      <div id="hero-art" class="hero-art" role="img" aria-label="An interactive cobalt and chrome sculpture of connected loops" tabindex="0" title="Drag or use arrow keys to rotate the sculpture"></div>
+      <div id="hero-art" class="hero-art" role="img" aria-label="Interactive crimson RS mark" tabindex="0" title="Drag or use arrow keys to rotate the RS mark"></div>
       <div class="hero-inner container">
         <div class="hero-topline"><span class="availability"><span class="status-dot"></span>Open to freelance projects</span><span class="local-time">Mumbai, India <span id="mumbai-time"></span></span></div>
         <div class="hero-copy">
+          <p class="hero-eyebrow">Developer. Builder. Always curious.</p>
           <h1 id="hero-title">Riyaan<br>Sheth<span class="name-period">.</span></h1>
           <p class="hero-role">AI automation &amp;<br class="mobile-break"> full-stack developer</p>
           <p class="hero-description">I turn complex problems into useful software.<br class="desktop-break"> From intelligent agents to products people use.</p>
           <div class="hero-actions"><a class="button button-primary" href="#work">Explore my work <i data-lucide="arrow-down" aria-hidden="true"></i></a><a class="text-link" href="links.html">My Linktree <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></div>
         </div>
-        <div class="hero-bottom"><p><span class="tiny-label">Currently building at</span><strong>DIZRUPT <i data-lucide="arrow-up-right" aria-hidden="true"></i></strong></p><div class="art-caption"><span>Ideas, connected.</span><button class="icon-button motion-toggle" type="button" aria-label="Pause animation" aria-pressed="false" title="Pause animation" hidden><i data-lucide="pause" aria-hidden="true"></i></button></div></div>
+        <div class="hero-bottom"><p><span class="tiny-label">Currently building at</span><strong>DIZRUPT <i data-lucide="arrow-up-right" aria-hidden="true"></i></strong></p><div class="art-caption"><span>RS / In a different dimension</span><button class="icon-button mark-layers" type="button" aria-label="Separate the RS layers" aria-pressed="false" title="Separate the RS layers" hidden><i data-lucide="layers" aria-hidden="true"></i></button><button class="icon-button motion-toggle" type="button" aria-label="Pause animation" aria-pressed="false" title="Pause animation" hidden><i data-lucide="pause" aria-hidden="true"></i></button></div></div>
       </div>
     </section>
 
+    <div class="portfolio-layout container">
+      <aside class="index-rail"><div class="rail-inner"><span class="monogram" aria-hidden="true"></span><h2>Thoughtful engineering.<br>Useful AI.</h2><p>I build intelligent systems that turn complicated workflows into everyday tools.</p><nav aria-label="Section index"><a href="#work"><span></span>Selected work</a><a href="#about"><span></span>About me</a><a href="#experience"><span></span>Experience</a></nav><div class="rail-socials"><a href="https://github.com/riyaansheth" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"><i data-lucide="github" aria-hidden="true"></i></a><a href="https://www.linkedin.com/in/riyaansheth/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><i data-lucide="linkedin" aria-hidden="true"></i></a><a href="links.html" aria-label="Linktree" title="Linktree"><i data-lucide="link" aria-hidden="true"></i></a></div></div></aside>
+      <div class="portfolio-content">
     <section class="work section container" id="work" aria-labelledby="work-title">
-      <div class="section-heading"><div><p class="section-label">Selected work</p><h2 id="work-title">Built to do real work.</h2></div><p class="heading-note">AI that fits the workflow.<br>Software that makes a difference.</p></div>
+      <div class="section-heading"><div><p class="section-label">Selected work</p><h2 id="work-title">From idea to everyday.</h2></div><span class="section-count">2024 - 2026</span></div>
       <div class="project-grid">
         <article class="project project-featured">
           <button class="project-visual lead-visual" type="button" data-project="leadgen" aria-label="Read about the AI Lead Generation Platform">
@@ -126,6 +134,8 @@
       <div class="recognition"><p class="section-label">A few milestones</p><div class="recognition-grid"><div><i data-lucide="trophy" aria-hidden="true"></i><strong>2nd place</strong><span>Inter-college coding competition</span></div><div><i data-lucide="award" aria-hidden="true"></i><strong>Top 10</strong><span>College project showcase</span></div><div><i data-lucide="code-xml" aria-hidden="true"></i><strong>Mumbai Hacks</strong><span>2024 &amp; 2025 participant</span></div></div></div>
     </section>
 
+      </div>
+    </div>
     <section class="contact section" id="contact" aria-labelledby="contact-title"><div class="container"><div class="contact-top"><span class="availability"><span class="status-dot"></span>Open to good conversations</span><span>Based in Mumbai. Working everywhere.</span></div><div class="contact-main"><div><h2 id="contact-title">Have something<br>in mind?</h2><p>Let's turn it into something real.</p></div><a class="contact-arrow" href="mailto:riyaansheth@gmail.com" aria-label="Email Riyaan about a project" title="Email Riyaan"><i data-lucide="arrow-up-right" aria-hidden="true"></i></a></div><div class="contact-bottom"><div class="email-wrap"><a class="email-link" href="mailto:riyaansheth@gmail.com">riyaansheth@gmail.com</a><button class="icon-button copy-email" type="button" aria-label="Copy email address" title="Copy email address"><i data-lucide="copy" aria-hidden="true"></i></button></div><a class="phone-link" href="tel:+919769079144">+91 97690 79144 <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></div></div></section>
   </main>
 

@@ -16,7 +16,7 @@
   const themeMeta = document.querySelector('meta[name=theme-color]');
   const setTheme = dark => {
     root.dataset.theme = dark ? 'dark' : 'light';
-    themeMeta?.setAttribute('content', dark ? '#0f141b' : '#f8f9fc');
+    themeMeta?.setAttribute('content', dark ? '#101012' : '#faf8f8');
     if (!themeButton) return;
     const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
     themeButton.setAttribute('aria-pressed', String(dark));
@@ -29,7 +29,7 @@
   themeButton?.addEventListener('click', () => {
     const dark = root.dataset.theme !== 'dark';
     setTheme(dark);
-    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (_) { /* private mode */ }
+    try { localStorage.setItem('rs-theme', dark ? 'dark' : 'light'); } catch (_) { /* private mode */ }
   });
 
   const menuButton = document.querySelector('.menu-toggle');
@@ -52,12 +52,12 @@
     }
   });
   document.addEventListener('click', event => {
-    if (!event.target.closest('.site-header') && menuButton?.getAttribute('aria-expanded') === 'true') setMenu(false);
+    if (!event.composedPath().includes(document.querySelector('.site-header')) && menuButton?.getAttribute('aria-expanded') === 'true') setMenu(false);
   });
   matchMedia('(min-width: 621px)').addEventListener('change', event => { if (event.matches) setMenu(false); });
 
   if ('IntersectionObserver' in window) {
-    const navLinks = [...document.querySelectorAll('.desktop-nav a')];
+    const navLinks = [...document.querySelectorAll('.desktop-nav a, .rail-inner nav a')];
     const sectionObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (entry.isIntersecting) navLinks.forEach(link => {
@@ -66,7 +66,7 @@
         });
       });
     }, { rootMargin: '-15% 0px -65% 0px', threshold: 0 });
-    document.querySelectorAll('main > section[id]').forEach(section => sectionObserver.observe(section));
+    document.querySelectorAll('main section[id]').forEach(section => sectionObserver.observe(section));
   }
 
   let toastTimer;
@@ -193,153 +193,4 @@
     dialog.addEventListener('close', () => { document.body.classList.remove('modal-open'); trigger?.focus({ preventScroll: true }); });
   }
 
-  const stage = document.querySelector('#hero-art');
-  if (!stage) return;
-  const fallback = () => {
-    stage.replaceChildren();
-    stage.classList.add('art-fallback');
-    stage.removeAttribute('tabindex');
-    stage.removeAttribute('title');
-    stage.setAttribute('aria-label', 'Connected loops sculpture');
-  };
-  // Phones get the matching still render instead of a 600KB WebGL download.
-  if (!matchMedia('(min-width: 621px)').matches) { fallback(); return; }
-  const threeScript = document.createElement('script');
-  threeScript.src = 'assets/three.min.js';
-  threeScript.onerror = fallback;
-  threeScript.onload = () => {
-    let renderer;
-    try {
-      const T = window.THREE;
-      renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: true });
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-      renderer.outputEncoding = T.sRGBEncoding;
-      renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = .95;
-      renderer.setClearColor(0xf8f9fc, 0);
-      stage.append(renderer.domElement);
-      const scene = new T.Scene();
-      const camera = new T.PerspectiveCamera(35, 1, .1, 100);
-      camera.position.z = 11;
-
-      // Large studio panels give the metal readable reflections without external textures.
-      const studio = new T.Scene();
-      studio.background = new T.Color(0xaab4c5);
-      const panelGeometry = new T.PlaneGeometry(1, 1);
-      const panels = [];
-      const addPanel = (color, x, y, z, width, height) => {
-        const material = new T.MeshBasicMaterial({ color, side: T.DoubleSide });
-        const panel = new T.Mesh(panelGeometry, material);
-        panel.position.set(x, y, z); panel.scale.set(width, height, 1); panel.lookAt(0, 0, 0); studio.add(panel); panels.push(material);
-      };
-      addPanel(0xffffff, -4, 5, 3, 6, 9);
-      addPanel(0xffffff, 3, 5, -4, 5, 9);
-      addPanel(0x141f39, 0, -3, 5, 9, 4);
-      addPanel(0x3155ee, 5, 0, 2, 6, 8);
-      addPanel(0x8fcac3, -5, -1, -2, 4, 7);
-      addPanel(0xf0bba7, 2, -4, -3, 5, 4);
-      const pmrem = new T.PMREMGenerator(renderer);
-      const environment = pmrem.fromScene(studio, .025);
-      scene.environment = environment.texture;
-      panelGeometry.dispose(); panels.forEach(material => material.dispose()); pmrem.dispose();
-      scene.add(new T.HemisphereLight(0xffffff, 0x7a869a, 1.05));
-      const key = new T.DirectionalLight(0xffffff, 2.1); key.position.set(-3, 6, 5); scene.add(key);
-      const fill = new T.DirectionalLight(0xa2b7ff, .7); fill.position.set(5, -2, 3); scene.add(fill);
-      const sculpture = new T.Group(); scene.add(sculpture);
-      const metal = new T.MeshPhysicalMaterial({ color: 0xd3dcf0, metalness: .96, roughness: .19, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: 1.25 });
-      const cobalt = new T.MeshPhysicalMaterial({ color: 0x284bd0, metalness: .8, roughness: .2, clearcoat: 1, clearcoatRoughness: .1, envMapIntensity: 1.05 });
-      const geometry = new T.TorusKnotGeometry(1.3, .43, 256, 36, 2, 3);
-      for (let segment = 0; segment < 256; segment++) geometry.addGroup(segment * 36 * 6, 36 * 6, segment < 93 ? 1 : 0);
-      const knot = new T.Mesh(geometry, [metal, cobalt]);
-      knot.rotation.set(.5, -.5, .22); sculpture.add(knot);
-      const filament = new T.Mesh(new T.TorusKnotGeometry(1.64, .019, 256, 8, 2, 3), new T.MeshStandardMaterial({ color: 0x3155e7, metalness: .45, roughness: .32 }));
-      filament.rotation.copy(knot.rotation); filament.rotation.y += .15; sculpture.add(filament);
-
-      const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
-      const toggle = document.querySelector('.motion-toggle');
-      let paused = motionQuery.matches;
-      let visible = true;
-      let frame = 0;
-      let previousTime = 0;
-      let phase = 0;
-      let width = 0;
-      let height = 0;
-      const target = { x: 0, y: 0 };
-      const rotation = { x: 0, y: 0 };
-      const updateToggle = () => {
-        toggle.hidden = false;
-        toggle.setAttribute('aria-pressed', String(paused));
-        toggle.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
-        toggle.title = paused ? 'Play animation' : 'Pause animation';
-        toggle.innerHTML = `<i data-lucide="${paused ? 'play' : 'pause'}" aria-hidden="true"></i>`;
-        icons();
-      };
-      const draw = () => {
-        rotation.x += (target.x - rotation.x) * .08;
-        rotation.y += (target.y - rotation.y) * .08;
-        sculpture.rotation.set(rotation.x + Math.sin(phase * .28) * .09, rotation.y + phase * .075, -.15 + Math.sin(phase * .2) * .035);
-        renderer.render(scene, camera);
-      };
-      const animate = timestamp => {
-        frame = 0;
-        if (document.hidden || !visible || paused) return;
-        phase += Math.min((timestamp - previousTime) / 1000 || 0, .05);
-        previousTime = timestamp;
-        draw();
-        frame = requestAnimationFrame(animate);
-      };
-      const sync = () => {
-        cancelAnimationFrame(frame); frame = 0;
-        draw();
-        if (!paused && visible && !document.hidden) { previousTime = performance.now(); frame = requestAnimationFrame(animate); }
-      };
-      const resize = () => {
-        width = stage.clientWidth; height = stage.clientHeight;
-        if (!width || !height) return;
-        camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height);
-        const worldHeight = 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
-        const worldWidth = worldHeight * camera.aspect;
-        const mobile = width <= 620;
-        const visualSize = mobile ? Math.min(width * .72, 275, height * .37) : Math.min(width * .43, height * .83);
-        sculpture.scale.setScalar(visualSize / height * worldHeight / 4.8);
-        sculpture.position.x = worldWidth * (mobile ? .045 : .245);
-        sculpture.position.y = worldHeight * (mobile ? -.28 : .005);
-        draw();
-      };
-      new ResizeObserver(resize).observe(stage);
-      if ('IntersectionObserver' in window) new IntersectionObserver(entries => { visible = entries[0].isIntersecting; sync(); }, { rootMargin: '60px' }).observe(stage);
-      document.addEventListener('visibilitychange', sync);
-      toggle.addEventListener('click', () => { paused = !paused; updateToggle(); sync(); });
-      motionQuery.addEventListener('change', event => { paused = event.matches; updateToggle(); sync(); });
-      let dragging = false;
-      let lastX = 0;
-      let lastY = 0;
-      stage.addEventListener('pointerdown', event => {
-        if (event.pointerType === 'touch') return;
-        dragging = true; lastX = event.clientX; lastY = event.clientY; stage.setPointerCapture(event.pointerId);
-      });
-      stage.addEventListener('pointermove', event => {
-        if (dragging) { target.y += (event.clientX - lastX) * .006; target.x += (event.clientY - lastY) * .004; lastX = event.clientX; lastY = event.clientY; }
-        else if (event.pointerType !== 'touch' && !motionQuery.matches) { target.y = (event.clientX / width - .5) * .3; target.x = (event.clientY / height - .5) * .13; }
-        if (paused) { rotation.x = target.x; rotation.y = target.y; draw(); }
-      });
-      stage.addEventListener('pointerup', () => { dragging = false; });
-      stage.addEventListener('pointercancel', () => { dragging = false; });
-      stage.addEventListener('keydown', event => {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
-        event.preventDefault();
-        if (event.key === 'ArrowLeft') target.y -= .15;
-        if (event.key === 'ArrowRight') target.y += .15;
-        if (event.key === 'ArrowUp') target.x -= .15;
-        if (event.key === 'ArrowDown') target.x += .15;
-        rotation.x = target.x; rotation.y = target.y; draw();
-      });
-      renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); cancelAnimationFrame(frame); stage.classList.add('art-fallback'); toggle.hidden = true; });
-      updateToggle(); resize(); sync();
-    } catch (error) {
-      renderer?.dispose();
-      fallback();
-    }
-  };
-  document.head.append(threeScript);
 })();
